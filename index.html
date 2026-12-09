@@ -78,6 +78,12 @@ button.chip.on{border-color:var(--co);color:var(--co)}
 .fig{isolation:isolate}
 .fig .mode{z-index:500;background:var(--card);padding:2px 10px;border-radius:999px;inset-block-end:8px;box-shadow:0 1px 4px rgba(0,0,40,.15)}
 .fig.picking #map{cursor:crosshair}
+.recbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;font-size:14px;color:var(--mute)}
+.recbar b{color:var(--ink)}
+.btn.recon{background:#e5484d;border-color:#e5484d}
+.recdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e5484d;margin-inline-end:6px;animation:rp 1.4s ease-in-out infinite}
+@keyframes rp{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.recdot{animation:none}}
 .pick{position:absolute;z-index:600;inset-inline:12px;top:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;justify-content:space-between;font-weight:600}
 .pick[hidden]{display:none}
 .mk{width:30px;height:30px;border-radius:50%;background:#fff;border:5px solid #2346d8;display:grid;place-items:center;font:700 12px "IBM Plex Sans KR",sans-serif;color:#141a2e;box-shadow:0 2px 6px rgba(0,0,40,.3)}
@@ -426,7 +432,8 @@ function renderBody(){
   ${t.share?`<div class="syncbar"><span class="live">함께 기록 중</span><span>초대 코드 <b>${esc(t.share.code||'…')}</b></span><span>${Object.keys(t.members||{}).length}명 참여</span><span id="syncNote">${esc(syncText(t))}</span><button class="ic" id="syncNow">지금 맞추기</button></div>`:''}
   <div class="friends" aria-label="함께 간 친구">${(t.friends||[]).map((f,i)=>`<span class="chip">${esc(f)}${ro?'':`<button class="x" data-rmf="${i}" aria-label="${esc(f)} 빼기">×</button>`}</span>`).join('')}
    ${ro?'':'<input id="addF" list="fl" placeholder="+ 함께 간 친구" aria-label="친구 이름 추가">'}</div>
-  <div class="stats"><span><b>${(t.friends||[]).length}</b>명과 함께</span><span><b>${st.length}</b>곳 방문</span><span><b>${ps.length}</b>장 사진</span>${geo.length>1?`<span>직선 거리 <b>${dist<10?dist.toFixed(1):Math.round(dist)}</b>km</span>`:''}</div>
+  <div class="stats"><span><b>${(t.friends||[]).length}</b>명과 함께</span><span><b>${st.length}</b>곳 방문</span><span><b>${ps.length}</b>장 사진</span>${geo.length>1?`<span>직선 거리 <b>${dist<10?dist.toFixed(1):Math.round(dist)}</b>km</span>`:''}${trkKm(t)>0?`<span>GPS 경로 <b>${fmtKm(trkKm(t))}</b>km</span>`:''}</div>
+  ${ro?'':`<div class="recbar" id="recBar">${recHTML(t)}</div>`}
   <div class="fig${pick?' picking':''}" id="fig"><div class="pick" ${pick?'':'hidden'}><span>지도를 눌러 ${pick==='add'?'새 장소':'이 장소'}의 위치를 고르세요</span><button class="btn" id="pickCancel">취소</button></div><span class="mode" id="mode"></span></div>
   <div class="sec"><h2>이동 경로와 사진</h2>${ro?'':`<div class="up"><select id="upTo" aria-label="사진 넣을 장소">${stopOpts(t,'',true)}</select><label class="btn"><input type="file" id="file" accept="image/*" multiple hidden>사진 추가</label><span id="prog"></span></div>`}</div>
   <ol class="tl">${st.map((s,i)=>{const sp=ps.filter(p=>p.stop===s.id);return `<li class="st" id="stop-${esc(s.id)}" data-s="${esc(s.id)}">
@@ -468,14 +475,20 @@ function drawMap(){const fig=$('#fig');if(!fig)return;const t=cur();
   if(!window.L){$('#mode').textContent='지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';return}
   fig.prepend(mapBox);ensureMap();mapBox.style.position='absolute';map.invalidateSize();layer.clearLayers();temp=null;
   const st=t.stops||[],ps=t.photos||[],geo=st.filter(hasXY),gp=ps.filter(hasXY),ll=geo.map(s=>[s.lat,s.lng]);
-  if(ll.length>1){L.polyline(ll,{color:'#fff',weight:12,opacity:.95,interactive:false}).addTo(layer);L.polyline(ll,{color:'#2346d8',weight:6,interactive:false}).addTo(layer)}
+  const tk=trkLL(t),tp=tk.flat();trkCase=trkLine=meDot=null;
+  if(tk.length){trkCase=L.polyline(tk,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(layer);trkLine=L.polyline(tk,{color:'#ff5b3a',weight:5,interactive:false}).addTo(layer)}
+  if(ll.length>1){if(tk.length)L.polyline(ll,{color:'#2346d8',weight:3,opacity:.7,dashArray:'6 8',interactive:false}).addTo(layer);else{L.polyline(ll,{color:'#fff',weight:12,opacity:.95,interactive:false}).addTo(layer);L.polyline(ll,{color:'#2346d8',weight:6,interactive:false}).addTo(layer)}}
+  if(rec&&rec.tid===t.id&&rec.pos)meDot=L.circleMarker(rec.pos,{radius:8,color:'#fff',weight:3,fillColor:'#2a7bff',fillOpacity:1,interactive:false}).addTo(layer);
   gp.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pmk',html:`<img src="${esc(safeSrc(srcOf(p)))}" alt="">`,iconSize:[40,40],iconAnchor:[20,20]}),title:p.cap||'사진',zIndexOffset:-200}).addTo(layer).on('click',()=>openPhoto(p.id)));
   st.forEach((s,i)=>{if(!hasXY(s))return;const mk=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'mk',html:`<b>${i+1}</b>`,iconSize:[30,30],iconAnchor:[15,15]}),title:s.name}).addTo(layer);
     if(geo.length<=15)mk.bindTooltip(esc(s.name),{permanent:true,direction:'top',offset:[0,-16],className:'mtip'});mk.on('click',()=>goStop(s.id))});
-  const pts=[...geo,...gp].map(o=>[o.lat,o.lng]),key=t.id+'|'+pts.join(';');
-  if(key!==fitKey){fitKey=key;if(pts.length>1)map.fitBounds(pts,{padding:[50,50],maxZoom:16});else if(pts.length)map.setView(pts[0],15)}
-  $('#mode').textContent=geo.length?`장소 ${geo.length}곳 · 사진 핀 ${gp.length}개`:'장소를 검색하거나 지도에서 찍으면 경로가 그려져요';
+  const pts=[...geo,...gp].map(o=>[o.lat,o.lng]),key=t.id+'|'+pts.join(';')+'|'+(rec&&rec.tid===t.id?'rec':tp.length);
+  const all=pts.concat(tp);
+  if(key!==fitKey){fitKey=key;map.stop();if(all.length>1)map.fitBounds(all,{padding:[50,50],maxZoom:16,animate:false});else if(all.length)map.setView(all[0],15,{animate:false})}
+  modeText(t);
 }
+function modeText(t){const geo=(t.stops||[]).filter(hasXY).length,gp=(t.photos||[]).filter(hasXY).length,d=trkKm(t),el=$('#mode');if(!el)return;
+  el.textContent=geo||d>0||gp?[geo?`장소 ${geo}곳`:'',d>0?`GPS 경로 ${fmtKm(d)}km`:'',gp?`사진 핀 ${gp}개`:''].filter(Boolean).join(' · '):'GPS 경로 기록을 켜거나 장소를 추가하면 이동 경로가 그려져요'}
 function goStop(id){document.getElementById('stop-'+id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
 function setPick(v){pick=v;const fig=$('#fig');if(!fig)return;fig.classList.toggle('picking',!!v);const b=fig.querySelector('.pick');b.hidden=!v;
   if(v){b.querySelector('span').textContent=`지도를 눌러 ${v==='add'?'새 장소':'이 장소'}의 위치를 고르세요`;fig.scrollIntoView({block:'center'})}}
@@ -491,6 +504,48 @@ async function findPlace(){const f=$('#addStop'),qv=f.name.value.trim(),box=$('#
   try{const rs=await nominatim('search?limit=6&q='+encodeURIComponent(qv));
     box.innerHTML=rs.length?rs.map((r,i)=>`<li><button type="button" data-res="${i}">${esc(r.name||r.display_name)}<small>${esc(r.display_name)}</small></button></li>`).join(''):'<li class="hint">찾지 못했어요. 다른 이름으로 검색하거나 지도에서 찍어 주세요.</li>';
     box._r=rs}catch(e){box.innerHTML='<li class="hint">검색하지 못했어요. 잠시 후 다시 해 주세요.</li>'}}
+/* GPS 이동 경로 기록: 사진이 없어도 움직인 길을 그려요
+   t.track = [[ [위도,경도,초], ... ], ...]  (기록을 켤 때마다 구간 하나) — 이 기기에만 저장 */
+const REC_KEY='tripLog.rec';
+let rec=null,trkLine=null,trkCase=null,meDot=null;
+const trkLL=t=>(t.track||[]).filter(g=>g.length>1).map(g=>g.map(q=>[q[0],q[1]]));
+const fmtKm=d=>d<10?d.toFixed(1):String(Math.round(d));
+function trkKm(t){let d=0;for(const g of t.track||[])for(let i=1;i<g.length;i++)d+=km({lat:g[i-1][0],lng:g[i-1][1]},{lat:g[i][0],lng:g[i][1]});return d}
+const trkN=t=>(t.track||[]).reduce((n,g)=>n+g.length,0);
+function recHTML(t){if(!t)return'';
+  if(rec&&rec.tid!==t.id){const o=trips[rec.tid];return `<button class="btn recon" id="recBtn">■ 기록 멈추기</button><span><span class="recdot"></span>'${esc(o&&o.title||'이름 없는 여행')}'에서 경로 기록 중</span>`}
+  if(rec)return `<button class="btn recon" id="recBtn">■ 기록 멈추기</button><span><span class="recdot"></span>경로 기록 중 · <b>${fmtKm(trkKm(t))}</b>km${rec.acc?` · 정확도 ±${Math.round(rec.acc)}m`:' · 위치 찾는 중…'}</span><span class="hint">화면을 켜 둔 채로 다녀 주세요. 화면이 꺼지면 기록이 멈춰요.</span>`;
+  const n=trkN(t);
+  return `<button class="btn" id="recBtn">● GPS 경로 기록</button>${n?`<span>GPS 경로 <b>${fmtKm(trkKm(t))}</b>km</span><button class="ic" id="trkDel">경로 지우기</button>`:'<span class="hint">사진 없이도 내가 움직인 길이 지도에 그려져요.</span>'}`}
+function updRec(){const b=$('#recBar');if(b)b.innerHTML=recHTML(cur());const t=cur();if(t)modeText(t)}
+async function lockOn(){try{if(rec&&!rec.lock&&navigator.wakeLock&&document.visibilityState==='visible'){const l=await navigator.wakeLock.request('screen');if(!rec){l.release();return}rec.lock=l;l.addEventListener('release',()=>{if(rec&&rec.lock===l)rec.lock=null})}}catch(e){}}
+function startRec(t,resumed){if(!navigator.geolocation)return toast('이 브라우저는 위치를 지원하지 않아요');
+  if(rec)stopRec(true);
+  t.track=(t.track||[]).filter(g=>g.length);t.track.push([]);
+  rec={tid:t.id,wid:null,lock:null,pos:null,acc:0};
+  rec.wid=navigator.geolocation.watchPosition(onPos,err=>{if(err.code===1){toast('위치 권한이 꺼져 있어요. 설정에서 이 앱(브라우저)의 위치 접근을 허용해 주세요');stopRec(true)}},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
+  try{localStorage.setItem(REC_KEY,t.id)}catch(e){}
+  lockOn();updRec();toast(resumed?'켜 두었던 경로 기록을 이어서 해요':'경로 기록을 시작했어요. 화면을 켜 둔 채로 다니세요')}
+function stopRec(silent){if(!rec)return;navigator.geolocation.clearWatch(rec.wid);try{rec.lock&&rec.lock.release()}catch(e){}
+  const t=trips[rec.tid];rec=null;try{localStorage.removeItem(REC_KEY)}catch(e){}
+  if(t){t.track=(t.track||[]).filter(g=>g.length);clearTimeout(deb[t.id]);delete deb[t.id];save(t)}
+  if(!silent)toast(t&&trkN(t)?`경로 기록을 멈췄어요 · 지금까지 ${fmtKm(trkKm(t))}km`:'경로 기록을 멈췄어요');
+  if(cur()&&cur()===t)renderMain();else updRec()}
+function onPos(p){if(!rec)return;const t=trips[rec.tid];if(!t)return stopRec(true);
+  const c=p.coords,acc=c.accuracy||999;rec.acc=acc;
+  const ll=[r6(c.latitude),r6(c.longitude)],first=!rec.pos;rec.pos=ll;
+  const show=cur()===t&&map;
+  if(show){if(meDot)meDot.setLatLng(ll);else meDot=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#2a7bff',fillOpacity:1,interactive:false}).addTo(layer);
+    if(first&&!trkN(t)&&!(t.stops||[]).some(hasXY))map.setView(ll,16);else if(acc<=60&&!map.getBounds().contains(ll))map.panTo(ll)}
+  if(acc<=60){const pt=[ll[0],ll[1],Math.round((p.timestamp||Date.now())/1000)];
+    if(!t.track||!t.track.length)t.track=[[]];const g=t.track[t.track.length-1],last=g[g.length-1];let ok=true;
+    if(last){const d=km({lat:last[0],lng:last[1]},{lat:pt[0],lng:pt[1]})*1000,dt=pt[2]-last[2];
+      if(d<Math.max(8,acc*.6))ok=false;            // 거의 안 움직임
+      else if(dt>0&&d/dt>120)ok=false}             // 순간이동(시속 430km 이상) = 튀는 값
+    if(ok){g.push(pt);later(t,4000);
+      if(show){const tk=trkLL(t);if(trkLine){trkLine.setLatLngs(tk);trkCase.setLatLngs(tk)}else if(tk.length){trkCase=L.polyline(tk,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(layer);trkLine=L.polyline(tk,{color:'#ff5b3a',weight:5,interactive:false}).addTo(layer);meDot&&meDot.bringToFront()}}}}
+  updRec()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lockOn()});
 function hereNow(){if(!navigator.geolocation)return toast('이 브라우저는 위치를 지원하지 않아요');toast('현재 위치를 찾는 중…');
   navigator.geolocation.getCurrentPosition(async p=>{const f=$('#addStop');if(!f)return;const lat=r6(p.coords.latitude),lng=r6(p.coords.longitude);
     f.xy.value=`${lat}, ${lng}`;f.time.value=localStr(new Date());preview(lat,lng);
@@ -561,10 +616,12 @@ async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(
   for(const t of d.trips){if(!t||typeof t.id!=='string'||!/^[\w-]{1,64}$/.test(t.id))continue;
     const old=trips[t.id];if(old&&(old.updated||0)>(t.updated||0)){skip++;continue}
     t.friends=Array.isArray(t.friends)?t.friends.map(String):[];t.stops=Array.isArray(t.stops)?t.stops:[];t.photos=Array.isArray(t.photos)?t.photos:[];
+    t.track=Array.isArray(t.track)?t.track.filter(Array.isArray).map(g=>g.filter(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])).map(q=>[+q[0],+q[1],+q[2]||0])).filter(g=>g.length):[];
     delete t.sample;delete t.share;delete t.members;trips[t.id]=t;await dbPut('trips',clean(t));n++}
   if(d.trips.length===1&&trips[d.trips[0].id])selId=d.trips[0].id;
   render();toast(`여행 ${n}개를 가져왔어요${skip?` (더 최신 기록이 있는 ${skip}개는 건너뜀)`:''}`)}
-function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[];
+function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[],tk=(t.track||[]).filter(g=>g.length>1);
+  if(tk.length)F.push({type:'Feature',properties:{name:'GPS 이동 경로',stroke:'#ff5b3a'},geometry:{type:'MultiLineString',coordinates:tk.map(g=>g.map(q=>[q[1],q[0]]))}});
   if(st.length>1)F.push({type:'Feature',properties:{name:t.title||'여행 경로'},geometry:{type:'LineString',coordinates:st.map(s=>[s.lng,s.lat])}});
   (t.stops||[]).forEach((s,i)=>{if(hasXY(s))F.push({type:'Feature',properties:{name:`${i+1}. ${s.name}`,description:[fmtDay(s.time)+' '+fmtTime(s.time),s.note].filter(x=>x&&x.trim()).join('\n')},geometry:{type:'Point',coordinates:[s.lng,s.lat]}})});
   (t.photos||[]).forEach(p=>{if(hasXY(p))F.push({type:'Feature',properties:{name:'사진'+(p.cap?': '+p.cap:''),description:p.time?fmtDay(p.time)+' '+fmtTime(p.time):''},geometry:{type:'Point',coordinates:[p.lng,p.lat]}})});
@@ -575,7 +632,7 @@ function summary(t){const st=t.stops||[],geo=st.filter(hasXY);let d=0;for(let i=
   L.push('');let day='';
   st.forEach((s,i)=>{const dd=fmtDay(s.time);if(dd&&dd!==day){day=dd;L.push('· '+dd)}const ph=(t.photos||[]).filter(p=>p.stop===s.id).length;
     L.push(`${i+1}. ${fmtTime(s.time)?fmtTime(s.time)+' ':''}${s.name}${s.note?' — '+s.note:''}${ph?` (사진 ${ph}장)`:''}`)});
-  L.push('');L.push(`장소 ${st.length}곳 · 사진 ${(t.photos||[]).length}장${geo.length>1?` · 직선 거리 약 ${d<10?d.toFixed(1):Math.round(d)}km`:''}`);
+  L.push('');L.push(`장소 ${st.length}곳 · 사진 ${(t.photos||[]).length}장${geo.length>1?` · 직선 거리 약 ${d<10?d.toFixed(1):Math.round(d)}km`:''}${trkKm(t)>0?` · GPS 경로 ${fmtKm(trkKm(t))}km`:''}`);
   return L.join('\n')}
 async function copy(text,field){try{await navigator.clipboard.writeText(text);toast('복사했어요')}catch(e){if(field){field.focus();field.select()}toast('자동 복사가 막혀 있어요. 선택된 내용을 직접 복사해 주세요')}}
 const APP=location.origin+location.pathname;
@@ -594,9 +651,9 @@ function openShare(){const t=cur();if(!t)return;
    <div class="btns"><button class="btn" id="shSend">여행 파일 보내기</button><button class="btn ghost" id="shCopyA">앱 주소 복사</button></div>`}</section>
    <section class="shs"><h3>여행 요약 글</h3><textarea id="shText" readonly aria-label="여행 요약">${esc(summary(t))}</textarea>
    <div class="btns"><button class="btn" id="shCopyT">요약 복사</button>${navigator.share?'<button class="btn ghost" id="shShareT">다른 앱으로 공유</button>':''}</div></section>
-   <section class="shs"><h3>uMap(OpenStreetMap)에서 지도 만들기</h3>${(t.stops||[]).some(hasXY)?`
+   <section class="shs"><h3>uMap(OpenStreetMap)에서 지도 만들기</h3>${(t.stops||[]).some(hasXY)||trkN(t)>1?`
    <p class="hint">경로 파일(GeoJSON)을 내려받아 uMap의 "데이터 가져오기"에 넣으면, 링크로 공유할 수 있는 OSM 지도가 만들어져요.</p>
-   <div class="btns"><button class="btn" id="shGeo">경로 파일 내려받기</button><a class="btn ghost" href="https://umap.openstreetmap.fr/ko/map/new/" target="_blank" rel="noopener" style="text-decoration:none">uMap 열기</a></div>`:'<p class="hint">장소에 위치를 넣으면 쓸 수 있어요.</p>'}
+   <div class="btns"><button class="btn" id="shGeo">경로 파일 내려받기</button><a class="btn ghost" href="https://umap.openstreetmap.fr/ko/map/new/" target="_blank" rel="noopener" style="text-decoration:none">uMap 열기</a></div>`:'<p class="hint">장소에 위치를 넣거나 GPS 경로를 기록하면 쓸 수 있어요.</p>'}
    <div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="shClose">닫기</button></div></section>`;
   const d=$('#sh');if(!d.open)d.showModal()}
 $('#sh').addEventListener('click',e=>{const t=cur(),id=e.target.id;
@@ -641,12 +698,15 @@ m.addEventListener('click',e=>{const t=cur();const el=e.target;
   if(el.id==='pickCancel')return setPick(null);
   if(ro)return;
   if(el.id==='pickAdd')return setPick('add');
+  if(el.id==='recBtn'){if(rec)stopRec();else startRec(t);return}
+  if(el.id==='trkDel'){if(!el._arm){el._arm=1;el.textContent='정말 지울까요?';setTimeout(()=>{el._arm=0;el.textContent='경로 지우기'},4000);return}
+    const old=t.track;t.track=[];save(t);render();toast('GPS 경로를 지웠어요',()=>{t.track=old;save(t);render()});return}
   if(el.id==='hereBtn')return hereNow();
   if(el.id==='findBtn')return findPlace();
   const res=el.closest('[data-res]');if(res){const r=$('#sres')._r[+res.dataset.res],f=$('#addStop');const lat=r6(r.lat),lng=r6(r.lon);f.xy.value=`${lat}, ${lng}`;if(!f.name.value.trim()&&r.name)f.name.value=r.name;$('#sres').hidden=true;preview(lat,lng);return}
   if(el.dataset.rmf!=null){t.friends.splice(+el.dataset.rmf,1);save(t);render();return}
   if(el.id==='sortT'){t.stops.sort((a,b)=>(a.time||'9').localeCompare(b.time||'9'));save(t);render();return}
-  if(el.id==='delTrip'){if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='여행 삭제'},4000);return}
+  if(el.id==='delTrip'){if(el._arm&&rec&&rec.tid===t.id)stopRec(true);if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='여행 삭제'},4000);return}
     const cp=t;if(t.share){const tid=t.id;ensureAuth().then(()=>sbq(SB.from('members').delete().eq('trip_id',tid).eq('user_id',meId))).catch(()=>{});delete base[tid];dbDel('base',tid).catch(()=>{});
       removeTrip(t);selId=list()[0]?.id||null;render();return toast('이 기기에서 지우고 함께 기록에서 나왔어요. 친구들의 기록은 그대로예요.')}
     removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 여행'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
@@ -689,6 +749,7 @@ render();
   }catch(e){setStatus('이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인)')}
   ready=true;$('#newTrip').disabled=false;if(!trips[selId])selId=list()[0]?.id||null;render();
   for(const t of Object.values(trips))if(t.share)sync(t.id);
+  try{const rt=localStorage.getItem(REC_KEY);if(rt&&trips[rt])startRec(trips[rt],true);else if(rt)localStorage.removeItem(REC_KEY)}catch(e){}
   checkJoinHash();
 })();
 /* 홈 화면 앱 설치 안내 */
