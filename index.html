@@ -488,7 +488,7 @@ render();
     setStatus('이 기기에 보관 중 · 가끔 백업해 두세요');
     navigator.storage?.persist?.().catch(()=>{});
   }catch(e){setStatus('이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인)')}
-  ready=true;if(!trips[selId])selId=list()[0]?.id||null;render();
+  ready=true;$('#newTrip').disabled=false;if(!trips[selId])selId=list()[0]?.id||null;render();
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
