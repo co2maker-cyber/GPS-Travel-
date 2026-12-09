@@ -2,7 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="여행기록">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
 <title>여행 기록장</title>
 <meta name="description" content="친구와 함께한 여행의 동행, 이동 경로, 사진 찍은 곳을 OpenStreetMap 지도 위에 기록하는 앱">
 <meta name="theme-color" content="#2346d8">
@@ -30,7 +35,7 @@ h1,h2,h3,.tt{font-family:"Gothic A1","IBM Plex Sans KR",sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--pin);outline-offset:2px}
-header{background:var(--band);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:var(--band);color:#fff;padding:max(14px,env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 14px max(4vw,16px,env(safe-area-inset-left));display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{margin:0;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 header h1 svg{flex:none}
 #status{font-size:13px;opacity:.85;margin-inline-start:auto}
@@ -40,7 +45,8 @@ header .btn{background:#fff;color:#2346d8;border-color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
 .wrap{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1320px;margin:0 auto}
 aside{border-inline-end:1px solid var(--line);padding:20px 16px;min-height:calc(100vh - 72px)}
-main{padding:22px clamp(16px,3vw,40px) 60px}
+main{padding:22px max(clamp(16px,3vw,40px),env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) max(clamp(16px,3vw,40px),env(safe-area-inset-left))}
+aside{padding-inline-start:max(16px,env(safe-area-inset-left))}
 .field{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:16px}
 .field:focus{border-color:var(--co);outline:none}
 .lbl{font-size:13px;color:var(--mute);margin:18px 2px 8px;font-weight:600}
@@ -88,6 +94,13 @@ button.chip.on{border-color:var(--co);color:var(--co)}
 .sres .hint{padding:10px 12px}
 .bk{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;display:grid;gap:8px}
 .bk .btn{justify-content:center}
+@media(pointer:coarse){input,select,textarea{font-size:16px!important}}
+html{-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}
+.inst{background:var(--panel);border-bottom:1px solid var(--line);padding:12px max(4vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px}
+.inst[hidden]{display:none}
+.inst p{margin:0;flex:1 1 260px}
+.steps{margin:0;padding-inline-start:22px;display:grid;gap:10px}
+.steps svg{vertical-align:-5px;margin:0 2px}
 .lab{font:600 14px "IBM Plex Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
 .sec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:34px 0 14px}
 .sec h2{margin:0;font-size:24px;margin-inline-end:auto}
@@ -129,7 +142,7 @@ dialog{border:0;border-radius:20px;padding:0;max-width:min(760px,94vw);width:100
 dialog::backdrop{background:rgba(8,12,30,.6)}
 #pvImg{display:block;width:100%;max-height:62vh;object-fit:contain;background:#000}
 .pvb{padding:16px;display:grid;gap:10px}
-.toast{position:fixed;inset-inline:0;bottom:20px;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 8px 8px 18px;display:flex;gap:10px;align-items:center;font-size:14px;transform:translateY(120px);transition:transform .25s}
+.toast{position:fixed;inset-inline:0;bottom:calc(20px + env(safe-area-inset-bottom));margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 8px 8px 18px;display:flex;gap:10px;align-items:center;font-size:14px;transform:translateY(120px);transition:transform .25s}
 .toast.show{transform:none}
 .toast button{border:0;background:var(--pin);color:#fff;border-radius:999px;min-height:36px;padding:0 14px;font-weight:600}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -145,6 +158,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
   <span id="status">불러오는 중…</span>
   <button class="btn" id="newTrip" disabled>+ 새 여행</button>
 </header>
+<div class="inst" id="inst" hidden><p id="instMsg"></p><span class="btns"><button class="btn" id="instGo">설치 방법</button><button class="btn ghost" id="instX">닫기</button></span></div>
 <div class="wrap">
   <aside>
     <input class="field" id="q" type="search" placeholder="여행·장소·친구 검색" aria-label="검색">
@@ -156,6 +170,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
       <button class="btn ghost" id="bkBtn">전체 백업 내려받기</button>
       <label class="btn ghost"><input type="file" id="imp" accept=".json,application/json" hidden>파일 가져오기</label>
       <span class="hint" id="lastBk"></span>
+      <button class="btn ghost" id="instHelp">휴대폰에 앱으로 설치</button>
       <span class="hint">기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업해 두세요.</span></div>
   </aside>
   <main id="main"></main>
@@ -168,6 +183,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
     <div class="row" style="justify-content:space-between"><button class="btn ghost" id="pvDel">사진 삭제</button><button class="btn" id="pvClose">닫기</button></div>
   </div>
 </dialog>
+<dialog id="ins" aria-label="앱으로 설치"><div class="pvb" id="insBody"></div></dialog>
 <dialog id="sh" aria-label="공유"><div class="pvb" id="shBody"></div></dialog>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tAct" hidden>되돌리기</button></div>
 <datalist id="fl"></datalist>
@@ -212,7 +228,7 @@ try{selId=localStorage.getItem('tripLog.sel')}catch(e){}
 const list=()=>Object.values(trips).sort((a,b)=>(b.start||'').localeCompare(a.start||'')||(b.created||0)-(a.created||0));
 const cur=()=>trips[selId]||(Object.keys(trips).length?null:SAMPLE);
 function setStatus(t){$('#status').textContent=t}
-function toast(msg,act){const t=$('#toast');$('#tMsg').textContent=msg;const b=$('#tAct');b.hidden=!act;b.onclick=()=>{act&&act();t.classList.remove('show')};t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),act?6000:2800)}
+function toast(msg,act,label){const t=$('#toast');$('#tMsg').textContent=msg;const b=$('#tAct');b.hidden=!act;b.textContent=label||'되돌리기';b.onclick=()=>{act&&act();t.classList.remove('show')};t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),act?6000:2800)}
 
 /* 저장: IndexedDB (여행 + 사진 원본) */
 let idb=null;
@@ -375,12 +391,19 @@ function download(name,text,type){const b=new Blob([text],{type});const a=docume
 async function pack(arr){const photos={};
   for(const t of arr)for(const p of t.photos||[]){if(p.src||photos[p.id])continue;const b=await dbGet('photos',p.id).catch(()=>null);if(b)photos[p.id]=await toData(b)}
   return JSON.stringify({app:'trip-log',version:1,exported:new Date().toISOString(),trips:arr.map(clean),photos})}
+/* 휴대폰(특히 아이폰)은 공유 시트로 '파일에 저장'하게 하고, 컴퓨터는 바로 내려받기 */
+async function saveFile(name,text,title){const file=new File([text],name,{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+    const go=()=>navigator.share({files:[file],title});
+    try{await go();return true}catch(e){if(e.name==='AbortError')return false;
+      toast('파일이 준비됐어요',()=>go().then(markBk).catch(()=>download(name,text,'application/json')),'저장하기');return false}}
+  download(name,text,'application/json');return true}
+let bkPending=false;function markBk(){if(!bkPending)return;bkPending=false;try{localStorage.setItem('tripLog.backup',localStr(new Date()))}catch(e){}renderSide()}
 async function backupAll(){const arr=list();if(!arr.length)return toast('백업할 여행이 아직 없어요');toast('백업 파일을 만드는 중…');
-  download(`trip-log-backup-${today()}.json`,await pack(arr),'application/json');
-  try{localStorage.setItem('tripLog.backup',localStr(new Date()))}catch(e){}renderSide()}
-async function sendTrip(t){toast('여행 파일을 만드는 중…');const text=await pack([t]),name=`trip-${t.start||today()}-${t.id}.json`;
-  const file=new File([text],name,{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:t.title||'여행 기록'});return}catch(e){if(e.name==='AbortError')return}}
+  bkPending=true;if(await saveFile(`trip-log-backup-${today()}.json`,await pack(arr),'여행 기록장 백업'))markBk()}
+async function sendTrip(t){toast('여행 파일을 만드는 중…');const text=await pack([t]),name=`trip-${t.start||today()}-${t.id}.json`,file=new File([text],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){const go=()=>navigator.share({files:[file],title:t.title||'여행 기록'});
+    try{await go();return}catch(e){if(e.name==='AbortError')return;toast('여행 파일이 준비됐어요',()=>go().catch(()=>download(name,text,'application/json')),'보내기');return}}
   download(name,text,'application/json')}
 async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('파일을 읽지 못했어요')}
   if(!d||d.app!=='trip-log'||!Array.isArray(d.trips))return toast('여행 기록장에서 내보낸 파일이 아니에요');
@@ -490,6 +513,38 @@ render();
   }catch(e){setStatus('이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인)')}
   ready=true;$('#newTrip').disabled=false;if(!trips[selId])selId=list()[0]?.id||null;render();
 })();
+/* 홈 화면 앱 설치 안내 */
+const UA=navigator.userAgent;
+const isIOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const inApp=/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|DaumApps|everytimeApp|BAND\//i.test(UA);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let bip=null;
+const shareIco='<svg width="18" height="22" viewBox="0 0 18 22" aria-label="공유 버튼"><path d="M9 1v13M4.5 5.5 9 1l4.5 4.5M5 9H2.5v11.5h13V9H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const plusIco='<svg width="20" height="20" viewBox="0 0 20 20" aria-label="추가 아이콘"><rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v8M6 10h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+function openInstall(){let h='';
+  if(standalone)h='<h3 style="margin:0">이미 앱으로 쓰고 있어요</h3><p class="hint">홈 화면의 여행기록 아이콘으로 열면 돼요.</p>';
+  else if(inApp)h=`<h3 style="margin:0">먼저 ${isIOS?'Safari':'Chrome'}에서 열어 주세요</h3><ol class="steps"><li>카카오톡 같은 앱 안에서는 설치할 수 없어요.</li><li>오른쪽 아래(또는 위)의 <b>⋯</b> 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러요.</li><li>${isIOS?'Safari':'Chrome'}에서 이 화면의 <b>휴대폰에 앱으로 설치</b>를 다시 눌러요.</li></ol>
+    <button class="btn ghost" id="insCopy">앱 주소 복사</button>`;
+  else if(isIOS)h=`<h3 style="margin:0">아이폰·아이패드에 설치하기</h3><ol class="steps">
+    <li>Safari 아래쪽(아이패드는 위쪽)의 공유 버튼 ${shareIco} 을 눌러요.</li>
+    <li>목록을 내려 <b>홈 화면에 추가</b> ${plusIco} 를 눌러요. 안 보이면 맨 아래 <b>동작 편집</b>에서 추가할 수 있어요.</li>
+    <li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>여행기록</b> 아이콘이 생겨요.</li></ol>
+    <p class="hint">아이폰에서는 Safari와 홈 화면 앱이 기록을 따로 보관해요. Safari에서 이미 기록했다면 <b>전체 백업 내려받기</b>로 파일에 저장한 뒤, 홈 화면 앱에서 <b>파일 가져오기</b>로 옮겨 주세요. 홈 화면 앱으로 쓰면 오래 안 열어도 기록이 지워지지 않아요.</p>`;
+  else if(bip)h='<h3 style="margin:0">앱으로 설치하기</h3><p class="hint">아래 버튼을 누르면 바로 설치돼요.</p><button class="btn" id="insNow">지금 설치</button>';
+  else h='<h3 style="margin:0">앱으로 설치하기</h3><ol class="steps"><li>Chrome 오른쪽 위 <b>⋮</b> 메뉴를 눌러요.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 눌러요.</li></ol>';
+  $('#insBody').innerHTML=h+'<div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="insClose">닫기</button></div>';
+  if(!$('#ins').open)$('#ins').showModal()}
+$('#ins').addEventListener('click',async e=>{const id=e.target.id;
+  if(e.target===$('#ins')||id==='insClose')return $('#ins').close();
+  if(id==='insCopy')return copy(APP);
+  if(id==='insNow'&&bip){bip.prompt();const r=await bip.userChoice.catch(()=>null);bip=null;$('#ins').close();if(r&&r.outcome==='accepted')hideInst()}});
+function hideInst(){$('#inst').hidden=true;try{localStorage.setItem('tripLog.instX','1')}catch(e){}}
+function showInst(msg){let x=null;try{x=localStorage.getItem('tripLog.instX')}catch(e){}if(standalone||x)return;$('#instMsg').textContent=msg;$('#inst').hidden=false}
+$('#instGo').onclick=openInstall;$('#instX').onclick=hideInst;$('#instHelp').onclick=openInstall;
+if(isIOS||inApp)showInst(inApp?'카카오톡 등 앱 안의 브라우저예요. Safari나 Chrome에서 열면 홈 화면에 앱으로 설치할 수 있어요.':'홈 화면에 추가하면 앱처럼 전체 화면으로 열리고, 기록도 더 안전하게 보관돼요.');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;showInst('이 기기에 앱으로 설치하면 홈 화면에서 바로 열 수 있어요.')});
+addEventListener('appinstalled',hideInst);
+if(standalone)$('#instHelp').hidden=true;
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
