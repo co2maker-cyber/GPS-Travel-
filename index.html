@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여행 기록장</title>
+<meta name="description" content="친구와 함께한 여행의 동행, 이동 경로, 사진 찍은 곳을 OpenStreetMap 지도 위에 기록하는 앱">
+<meta name="theme-color" content="#2346d8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 친근하고 정돈된 여행 수첩 — 들뜬 기억을 차분하게 정리한다.
+   IDEA: 지하철 노선도 + 기차표. 여행 하나가 노선 하나, 장소가 역, 사진이 빨간 핀.
+   PICTURE: OpenStreetMap 지도 위에 코발트 노선과 번호 역, 사진 썸네일 핀.
+   COLOUR and TYPE: 흰 바탕, 코발트 #2346d8 주색, 하늘빛 #eaf0ff 보조, 코랄 #ff5b3a 사진 핀. Gothic A1 제목 + IBM Plex Sans KR 본문.
+   LAYOUT: 코발트 상단 띠 → 왼쪽 여행 목록 / 오른쪽 여행 상세(제목·친구·노선도·시간표). 900px 아래로는 세로로 쌓기. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1024);--ink:light-dark(#141a2e,#e9edfb);--mute:light-dark(#5d6683,#9aa5c8);
+--line:light-dark(#dfe4f2,#263056);--panel:light-dark(#eaf0ff,#121a38);--card:light-dark(#ffffff,#10173a);
+--co:light-dark(#2346d8,#7f9dff);--coD:light-dark(#1a37b0,#a9bcff);--band:light-dark(#2346d8,#16245e);
+--pin:#ff5b3a;--soft:light-dark(#f4f6fc,#161f44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.tt{font-family:"Gothic A1","IBM Plex Sans KR",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pin);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+header h1 svg{flex:none}
+#status{font-size:13px;opacity:.85;margin-inline-start:auto}
+.btn{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--co);background:var(--co);color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--co)}
+header .btn{background:#fff;color:#2346d8;border-color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.wrap{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1320px;margin:0 auto}
+aside{border-inline-end:1px solid var(--line);padding:20px 16px;min-height:calc(100vh - 72px)}
+main{padding:22px clamp(16px,3vw,40px) 60px}
+.field{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-size:16px}
+.field:focus{border-color:var(--co);outline:none}
+.lbl{font-size:13px;color:var(--mute);margin:18px 2px 8px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:2px 12px;border-radius:999px;background:var(--panel);border:1.5px solid transparent;font-size:14px;font-weight:500}
+button.chip.on{border-color:var(--co);color:var(--co)}
+.chip b{font-weight:600;color:var(--mute);font-size:12px}
+.chip .x{border:0;background:none;width:26px;height:26px;border-radius:50%;margin-inline-end:-8px;color:var(--mute);font-size:16px;line-height:1}
+.trips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.trip{width:100%;text-align:start;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;display:grid;gap:2px;position:relative}
+.trip::before{content:"";position:absolute;inset-block:12px;inset-inline-start:0;width:4px;border-radius:0 4px 4px 0;background:transparent}
+.trip.sel{border-color:var(--co)}.trip.sel::before{background:var(--co)}
+.trip strong{font-size:16px}.trip span{font-size:13px;color:var(--mute)}
+.empty{color:var(--mute);font-size:14px;padding:8px 2px}
+.note{background:var(--panel);border-radius:14px;padding:12px 16px;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.ttl{width:100%;border:0;background:none;font:800 clamp(28px,4vw,42px)/1.1 "Gothic A1",sans-serif;letter-spacing:-.02em;padding:4px 0;border-bottom:2px dashed transparent}
+.ttl:hover:not(:disabled),.ttl:focus{border-bottom-color:var(--line);outline:none}
+.meta{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0 4px}
+.meta label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.meta input[type=date]{min-height:40px;border:1.5px solid var(--line);border-radius:10px;padding:4px 8px;background:var(--card)}
+.friends{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+.friends input{width:150px;min-height:36px;border:1.5px dashed var(--line);border-radius:999px;padding:2px 14px;background:transparent}
+.stats{display:flex;flex-wrap:wrap;gap:4px 22px;margin:18px 0 10px;font-size:14px;color:var(--mute)}
+.stats b{font:800 22px/1 "Gothic A1",sans-serif;color:var(--ink);margin-inline-end:4px;white-space:nowrap}
+.fig{position:relative;min-height:380px;background:var(--panel);border-radius:20px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .mode{position:absolute;inset-inline-start:14px;inset-block-end:10px;font-size:12px;color:var(--mute)}
+#map{position:absolute;inset:0;z-index:0;background:var(--panel)}
+.fig{isolation:isolate}
+.fig .mode{z-index:500;background:var(--card);padding:2px 10px;border-radius:999px;inset-block-end:8px;box-shadow:0 1px 4px rgba(0,0,40,.15)}
+.fig.picking #map{cursor:crosshair}
+.pick{position:absolute;z-index:600;inset-inline:12px;top:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;justify-content:space-between;font-weight:600}
+.pick[hidden]{display:none}
+.mk{width:30px;height:30px;border-radius:50%;background:#fff;border:5px solid #2346d8;display:grid;place-items:center;font:700 12px "IBM Plex Sans KR",sans-serif;color:#141a2e;box-shadow:0 2px 6px rgba(0,0,40,.3)}
+.mk b{line-height:1}
+.pmk img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:3px solid #ff5b3a;background:#fff;box-shadow:0 2px 6px rgba(0,0,40,.35);display:block}
+.mtip{font:600 13px "IBM Plex Sans KR",sans-serif;border:0;border-radius:8px;padding:2px 8px;box-shadow:0 1px 4px rgba(0,0,40,.25)}
+.leaflet-container{font:13px "IBM Plex Sans KR",sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-tile-pane{filter:brightness(.8) contrast(1.05)}}
+.srch{display:flex;gap:8px}.srch .field{flex:1}
+.sres{list-style:none;margin:0;padding:0;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.sres button{width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);background:var(--card);padding:10px 12px;min-height:44px;display:grid}
+.sres li:last-child button{border-bottom:0}
+.sres small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sres .hint{padding:10px 12px}
+.bk{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;display:grid;gap:8px}
+.bk .btn{justify-content:center}
+.lab{font:600 14px "IBM Plex Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+.sec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:34px 0 14px}
+.sec h2{margin:0;font-size:24px;margin-inline-end:auto}
+.up{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.up select{min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;background:var(--card);font-size:15px;max-width:220px}
+#prog{font-size:13px;color:var(--mute);width:100%}
+.tl{list-style:none;margin:0;padding:0}
+.st{display:grid;grid-template-columns:96px 28px minmax(0,1fr);gap:0 12px}
+.when{text-align:end;padding-top:6px}
+.when b{display:block;font:800 22px/1.1 "Gothic A1",sans-serif;white-space:nowrap}
+.when span{font-size:12px;color:var(--mute);white-space:nowrap}
+.rail{position:relative;display:flex;justify-content:center}
+.rail::before{content:"";position:absolute;top:0;bottom:0;width:6px;background:var(--co);border-radius:3px}
+.st:first-child .rail::before{top:14px}.st:last-child .rail::before{bottom:auto;height:22px}
+.dot{position:relative;margin-top:8px;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--co);font:700 11px/16px "IBM Plex Sans KR";text-align:center}
+.body{padding:2px 0 28px}
+.nm{width:100%;border:0;background:none;font:700 19px/1.3 "Gothic A1",sans-serif;padding:4px 0;border-bottom:1.5px dashed transparent}
+.nm:focus,.memo:focus{outline:none;border-color:var(--co)}
+.memo{width:100%;border:0;border-bottom:1.5px dashed transparent;background:none;resize:vertical;font-size:15px;color:var(--mute);padding:2px 0;min-height:30px}
+.row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--mute);margin-top:4px}
+.row input{min-height:36px;border:1.5px solid var(--line);border-radius:10px;padding:2px 8px;background:var(--card);font-size:14px}
+.row .co{width:190px}
+.row a{color:var(--co)}
+.ic{min-width:36px;min-height:36px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--mute);font-size:14px}
+.ph{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 0 4px}
+.ph button{flex:none;scroll-snap-align:start;width:112px;height:112px;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--soft);position:relative}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph button i{position:absolute;inset-inline-end:6px;inset-block-start:6px;width:10px;height:10px;border-radius:50%;background:var(--pin);box-shadow:0 0 0 2px #fff}
+form.add{border:1.5px dashed var(--line);border-radius:16px;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+form.add .w{grid-column:1/-1}
+form.add h3{margin:0;font-size:17px}
+.hint{font-size:13px;color:var(--mute)}
+dialog{border:0;border-radius:20px;padding:0;max-width:min(760px,94vw);width:100%;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,30,.35)}
+.shs{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.shs:first-of-type{border:0;padding-top:0}
+.shs h3{margin:0;font-size:18px}
+.shs textarea{width:100%;min-height:170px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft);font-size:14px;resize:vertical}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+dialog::backdrop{background:rgba(8,12,30,.6)}
+#pvImg{display:block;width:100%;max-height:62vh;object-fit:contain;background:#000}
+.pvb{padding:16px;display:grid;gap:10px}
+.toast{position:fixed;inset-inline:0;bottom:20px;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 8px 8px 18px;display:flex;gap:10px;align-items:center;font-size:14px;transform:translateY(120px);transition:transform .25s}
+.toast.show{transform:none}
+.toast button{border:0;background:var(--pin);color:#fff;border-radius:999px;min-height:36px;padding:0 14px;font-weight:600}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{border:0;border-bottom:1px solid var(--line);min-height:0}
+ .trips{grid-auto-flow:column;grid-auto-columns:min(240px,70vw);overflow-x:auto;padding-bottom:6px}}
+@media(max-width:600px){.st{grid-template-columns:64px 24px minmax(0,1fr);gap:0 8px}.when b{font-size:17px}
+ .fig{min-height:420px}form.add{grid-template-columns:minmax(0,1fr)}#status{width:100%;order:3}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 24 C10 24 9 8 15 8 S20 22 25 6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="5" cy="24" r="3.5" fill="#2346d8" stroke="#fff" stroke-width="2.5"/><circle cx="25" cy="6" r="3.5" fill="#ff5b3a" stroke="#fff" stroke-width="2"/></svg>여행 기록장</h1>
+  <span id="status">불러오는 중…</span>
+  <button class="btn" id="newTrip" disabled>+ 새 여행</button>
+</header>
+<div class="wrap">
+  <aside>
+    <input class="field" id="q" type="search" placeholder="여행·장소·친구 검색" aria-label="검색">
+    <div class="lbl">함께한 친구</div>
+    <div class="chips" id="fr"></div>
+    <div class="lbl">여행 목록</div>
+    <ul class="trips" id="list"></ul>
+    <div class="bk"><div class="lbl" style="margin:0 2px">백업 · 가져오기</div>
+      <button class="btn ghost" id="bkBtn">전체 백업 내려받기</button>
+      <label class="btn ghost"><input type="file" id="imp" accept=".json,application/json" hidden>파일 가져오기</label>
+      <span class="hint" id="lastBk"></span>
+      <span class="hint">기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업해 두세요.</span></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<dialog id="pv">
+  <img id="pvImg" alt="">
+  <div class="pvb">
+    <input class="field" id="pvCap" placeholder="사진 설명 (예: 다 같이 단체 사진)">
+    <div class="row"><label>장소 <select id="pvStop" class="field" style="min-height:40px;width:auto"></select></label><span id="pvInfo"></span><a id="pvMap" target="_blank" rel="noopener">OSM에서 열기</a></div>
+    <div class="row" style="justify-content:space-between"><button class="btn ghost" id="pvDel">사진 삭제</button><button class="btn" id="pvClose">닫기</button></div>
+  </div>
+</dialog>
+<dialog id="sh" aria-label="공유"><div class="pvb" id="shBody"></div></dialog>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tAct" hidden>되돌리기</button></div>
+<datalist id="fl"></datalist>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js" defer></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const pad=n=>String(n).padStart(2,'0');
+const localStr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const today=()=>localStr(new Date()).slice(0,10);
+const DAY=['일','월','화','수','목','금','토'];
+const fmtDay=s=>{if(!s)return'';const d=new Date(s.length<11?s+'T00:00':s);return isNaN(d)?'':`${d.getMonth()+1}월 ${d.getDate()}일 (${DAY[d.getDay()]})`};
+const fmtTime=s=>s&&s.length>10?s.slice(11,16):'';
+const hasXY=o=>!!o&&Number.isFinite(o.lat)&&Number.isFinite(o.lng);
+const safeSrc=s=>typeof s==='string'&&(/^data:image\//.test(s)||/^blob:/.test(s))?s:'';
+const km=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dg=(b.lng-a.lng)*r;const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const osm=o=>`https://www.openstreetmap.org/?mlat=${o.lat}&mlon=${o.lng}#map=17/${o.lat}/${o.lng}`;
+const osmDir=(a,b)=>`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${a.lat}%2C${a.lng}%3B${b.lat}%2C${b.lng}`;
+const parseXY=s=>{const m=String(s||'').match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m)return null;const lat=+m[1],lng=+m[2];return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null};
+const r6=v=>+(+v).toFixed(6);
+const clean=t=>JSON.parse(JSON.stringify(t));
+
+/* 예시 데이터: 저장되지 않음 */
+const tile=(a,b,t)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><path d="M0 84 Q30 70 60 82 T120 78 V120 H0Z" fill="#fff" opacity=".35"/><circle cx="88" cy="34" r="12" fill="#fff" opacity=".7"/><text x="10" y="112" font-size="11" fill="#fff" font-family="sans-serif">${t}</text></svg>`);
+const SAMPLE={id:'sample',title:'부산 1박 2일',start:'2026-10-03',end:'2026-10-04',friends:['지민','서연','현우'],sample:true,
+ stops:[{id:'s1',name:'부산역',time:'2026-10-03T10:20',lat:35.1151,lng:129.0415,note:'KTX 도착, 어묵 하나씩'},
+ {id:'s2',name:'감천문화마을',time:'2026-10-03T12:30',lat:35.0975,lng:129.0106,note:'어린왕자 동상 앞 줄 30분'},
+ {id:'s3',name:'자갈치시장',time:'2026-10-03T15:10',lat:35.0966,lng:129.0306,note:'회 한 접시 나눠 먹음'},
+ {id:'s4',name:'광안리 해변',time:'2026-10-03T19:40',lat:35.1532,lng:129.1187,note:'드론쇼 보고 숙소로'},
+ {id:'s5',name:'해운대 해수욕장',time:'2026-10-04T10:00',lat:35.1587,lng:129.1604,note:'마지막 단체 사진'}],
+ photos:[{id:'p1',stop:'s2',lat:35.0979,lng:129.0101,time:'2026-10-03T12:48',cap:'골목 계단에서',src:tile('#ff9a62','#ff5b3a','감천')},
+ {id:'p2',stop:'s3',lat:35.0962,lng:129.0312,time:'2026-10-03T15:30',cap:'',src:tile('#5bc0eb','#2346d8','자갈치')},
+ {id:'p3',stop:'s4',lat:35.1545,lng:129.1172,time:'2026-10-03T20:10',cap:'광안대교 야경',src:tile('#3a3f8f','#120f3a','광안리')},
+ {id:'p4',stop:'s5',lat:35.1590,lng:129.1620,time:'2026-10-04T10:20',cap:'넷이서',src:tile('#8fd3fe','#3b82c4','해운대')}]};
+
+let trips={},selId=null,filterF=null,ro=false,ready=false,pick=null;
+const urls={};const srcOf=p=>p.src||urls[p.id]||'';
+try{selId=localStorage.getItem('tripLog.sel')}catch(e){}
+const list=()=>Object.values(trips).sort((a,b)=>(b.start||'').localeCompare(a.start||'')||(b.created||0)-(a.created||0));
+const cur=()=>trips[selId]||(Object.keys(trips).length?null:SAMPLE);
+function setStatus(t){$('#status').textContent=t}
+function toast(msg,act){const t=$('#toast');$('#tMsg').textContent=msg;const b=$('#tAct');b.hidden=!act;b.onclick=()=>{act&&act();t.classList.remove('show')};t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),act?6000:2800)}
+
+/* 저장: IndexedDB (여행 + 사진 원본) */
+let idb=null;
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('trip-log',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('trips',{keyPath:'id'});d.createObjectStore('photos')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=(store,mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction(store,mode),rq=fn(t.objectStore(store));t.oncomplete=()=>res(rq&&rq.result);t.onerror=t.onabort=()=>rej(t.error)});
+const dbPut=(st,v,k)=>tx(st,'readwrite',s=>s.put(v,k));
+const dbDel=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
+const dbAll=st=>tx(st,'readonly',s=>s.getAll());
+const dbKeys=st=>tx(st,'readonly',s=>s.getAllKeys());
+const dbGet=(st,k)=>tx(st,'readonly',s=>s.get(k));
+async function save(t){if(t.sample||!idb)return;t.updated=Date.now();
+  try{await dbPut('trips',clean(t));setStatus('저장됨 · 이 기기에 보관 중')}catch(e){setStatus('저장 실패');toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요')}}
+function removeTrip(t){delete trips[t.id];dbDel('trips',t.id).catch(()=>{})}
+const deb={};function later(t,ms=600){clearTimeout(deb[t.id]);deb[t.id]=setTimeout(()=>{delete deb[t.id];save(t)},ms)}
+
+/* 렌더링 */
+function allFriends(){const m={};for(const t of Object.values(trips))for(const f of t.friends||[])m[f]=(m[f]||0)+1;return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function renderSide(){
+  const fr=allFriends();
+  $('#fl').innerHTML=fr.map(([f])=>`<option value="${esc(f)}">`).join('');
+  $('#fr').innerHTML=fr.length?fr.map(([f,n])=>`<button class="chip${filterF===f?' on':''}" data-f="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join(''):'<div class="empty">여행에 친구를 추가하면 여기 모여요.</div>';
+  const kw=$('#q').value.trim().toLowerCase();
+  const items=list().filter(t=>(!filterF||(t.friends||[]).includes(filterF))&&(!kw||[t.title,...(t.friends||[]),...(t.stops||[]).map(s=>s.name)].join(' ').toLowerCase().includes(kw)));
+  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 여행')}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
+   :`<li class="empty">${Object.keys(trips).length?'조건에 맞는 여행이 없어요.':ready?'아직 기록한 여행이 없어요.':'불러오는 중…'}</li>`;
+  let b='';try{b=localStorage.getItem('tripLog.backup')||''}catch(e){}
+  $('#lastBk').textContent=b?'마지막 백업: '+fmtDay(b)+' '+fmtTime(b):'아직 백업한 적이 없어요.';
+}
+function stopOpts(t,sel,auto){return (auto?'<option value="auto">자동 (위치·시간으로)</option>':'')+(t.stops||[]).map((s,i)=>`<option value="${esc(s.id)}"${s.id===sel?' selected':''}>${i+1}. ${esc(s.name)}</option>`).join('')+(auto?'<option value="new">사진 위치로 새 장소</option>':`<option value=""${!sel?' selected':''}>장소 미지정</option>`)}
+function thumbs(ps){return `<div class="ph">${ps.map(p=>`<button data-p="${esc(p.id)}" aria-label="${esc(p.cap||'사진 보기')}"><img src="${esc(safeSrc(srcOf(p)))}" alt="${esc(p.cap)}" loading="lazy">${hasXY(p)?'<i title="위치 정보 있음"></i>':''}</button>`).join('')}</div>`}
+function renderMain(){
+  const a=document.activeElement,mm=$('#main');let fk=null;
+  if(a&&mm.contains(a)&&a!==mm&&!a.closest('#map')){fk=a.id?'#'+a.id:a.dataset.k?`[data-s="${a.closest('[data-s]').dataset.s}"] [data-k="${a.dataset.k}"]`:a.name?`#addStop [name="${a.name}"]`:null}
+  renderBody();
+  if(fk){try{const n=mm.querySelector(fk);if(n){n.focus({preventScroll:true});if(n.setSelectionRange&&/text|search/.test(n.type||'text'))try{n.setSelectionRange(n.value.length,n.value.length)}catch(e){}}}catch(e){}}
+}
+function renderBody(){
+  const t=cur();ro=!!(t&&t.sample);const m=$('#main');
+  if(!t){m.innerHTML='<p class="empty">왼쪽에서 여행을 고르세요.</p>';return}
+  const st=t.stops||[],ps=t.photos||[],geo=st.filter(hasXY);
+  let dist=0;for(let i=1;i<geo.length;i++)dist+=km(geo[i-1],geo[i]);
+  const dis=ro?' disabled':'';
+  if(mapBox.parentNode)mapBox.remove();
+  m.innerHTML=`${ro?`<div class="note"><span>예시 여행이에요. 저장되지 않으니 마음껏 둘러보세요.</span><button class="btn" data-act="new">내 첫 여행 만들기</button></div>`:''}
+  <input class="ttl" id="tTitle" value="${esc(t.title)}" placeholder="여행 이름" aria-label="여행 이름"${dis}>
+  <div class="meta"><label>출발 <input type="date" id="tStart" value="${esc(t.start)}"${dis}></label><label>도착 <input type="date" id="tEnd" value="${esc(t.end)}"${dis}></label>
+   <span class="btns" style="margin-inline-start:auto"><button class="btn" id="shareBtn">공유</button>${ro?'':'<button class="btn ghost" id="delTrip">여행 삭제</button>'}</span></div>
+  <div class="friends" aria-label="함께 간 친구">${(t.friends||[]).map((f,i)=>`<span class="chip">${esc(f)}${ro?'':`<button class="x" data-rmf="${i}" aria-label="${esc(f)} 빼기">×</button>`}</span>`).join('')}
+   ${ro?'':'<input id="addF" list="fl" placeholder="+ 함께 간 친구" aria-label="친구 이름 추가">'}</div>
+  <div class="stats"><span><b>${(t.friends||[]).length}</b>명과 함께</span><span><b>${st.length}</b>곳 방문</span><span><b>${ps.length}</b>장 사진</span>${geo.length>1?`<span>직선 거리 <b>${dist<10?dist.toFixed(1):Math.round(dist)}</b>km</span>`:''}</div>
+  <div class="fig${pick?' picking':''}" id="fig"><div class="pick" ${pick?'':'hidden'}><span>지도를 눌러 ${pick==='add'?'새 장소':'이 장소'}의 위치를 고르세요</span><button class="btn" id="pickCancel">취소</button></div><span class="mode" id="mode"></span></div>
+  <div class="sec"><h2>이동 경로와 사진</h2>${ro?'':`<div class="up"><select id="upTo" aria-label="사진 넣을 장소">${stopOpts(t,'',true)}</select><label class="btn"><input type="file" id="file" accept="image/*" multiple hidden>사진 추가</label><span id="prog"></span></div>`}</div>
+  <ol class="tl">${st.map((s,i)=>{const sp=ps.filter(p=>p.stop===s.id);return `<li class="st" id="stop-${esc(s.id)}" data-s="${esc(s.id)}">
+   <div class="when"><b>${esc(fmtTime(s.time))||'—'}</b><span>${esc(fmtDay(s.time))}</span></div>
+   <div class="rail"><div class="dot">${i+1}</div></div>
+   <div class="body"><input class="nm" data-k="name" value="${esc(s.name)}" aria-label="장소 이름"${dis}>
+    <textarea class="memo" data-k="note" rows="1" placeholder="메모 (무엇을 했는지)" aria-label="메모"${dis}>${esc(s.note)}</textarea>
+    <div class="row"><input type="datetime-local" data-k="time" value="${esc(s.time)}" aria-label="도착 시간"${dis}>
+     <input class="co" data-k="xy" value="${hasXY(s)?esc(s.lat+', '+s.lng):''}" placeholder="위도, 경도" aria-label="좌표"${dis}>
+     ${ro?'':`<button class="ic" data-pick aria-label="지도에서 위치 지정">지도에서 찍기</button>`}
+     ${hasXY(s)?`<a href="${osm(s)}" target="_blank" rel="noopener">OSM에서 열기</a>`:''}${hasXY(s)&&hasXY(st[i+1])?`<a href="${osmDir(s,st[i+1])}" target="_blank" rel="noopener">다음 장소까지 길</a>`:''}
+     ${ro?'':`<span style="margin-inline-start:auto;display:flex;gap:6px"><button class="ic" data-mv="-1" aria-label="위로"${i?'':' disabled'}>↑</button><button class="ic" data-mv="1" aria-label="아래로"${i<st.length-1?'':' disabled'}>↓</button><button class="ic" data-del aria-label="장소 삭제">삭제</button></span>`}</div>
+    ${sp.length?thumbs(sp):''}</div></li>`}).join('')}</ol>
+  ${(()=>{const un=ps.filter(p=>!st.some(s=>s.id===p.stop));return un.length?`<h3 style="margin:10px 0 0">장소 미지정 사진 ${un.length}장</h3>${thumbs(un)}`:''})()}
+  ${ro?'':`<form class="add" id="addStop"><h3 class="w">장소 추가</h3>
+   <div class="w srch"><input class="field" name="name" required placeholder="장소 이름 (예: 성산일출봉)" aria-label="장소 이름"><button type="button" class="btn ghost" id="findBtn">검색</button></div>
+   <ul class="w sres" id="sres" hidden></ul>
+   <input class="field" name="time" type="datetime-local" aria-label="도착 시간">
+   <input class="field" name="xy" placeholder="위도, 경도" aria-label="좌표">
+   <div class="w btns"><button type="button" class="btn ghost" id="pickAdd">지도에서 찍기</button><button type="button" class="btn ghost" id="hereBtn">지금 내 위치</button></div>
+   <input class="field w" name="note" placeholder="메모 (선택)" aria-label="메모">
+   <div class="w btns"><button class="btn">추가</button>${st.length>1?'<button type="button" class="btn ghost" id="sortT">시간순 정렬</button>':''}
+   <span class="hint">장소 이름을 쓰고 검색하면 OpenStreetMap에서 좌표를 찾아 줘요. 위치 정보가 있는 사진을 올리면 장소를 자동으로 만들 수도 있어요.</span></div></form>`}`;
+  drawMap();
+}
+function render(){renderSide();renderMain()}
+function soon(){setTimeout(render,0)}
+
+/* OpenStreetMap 지도 (Leaflet) */
+const mapBox=document.createElement('div');mapBox.id='map';
+let map=null,layer=null,temp=null,fitKey='';
+function ensureMap(){if(map||!window.L)return;
+  map=L.map(mapBox,{worldCopyJump:true}).setView([36.4,127.9],7);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자'}).addTo(map);
+  layer=L.layerGroup().addTo(map);
+  map.on('click',e=>{if(pick)onPick(e.latlng)});
+  new ResizeObserver(()=>map.invalidateSize()).observe(mapBox)}
+function drawMap(){const fig=$('#fig');if(!fig)return;const t=cur();
+  if(!window.L){$('#mode').textContent='지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';return}
+  fig.prepend(mapBox);ensureMap();mapBox.style.position='absolute';map.invalidateSize();layer.clearLayers();temp=null;
+  const st=t.stops||[],ps=t.photos||[],geo=st.filter(hasXY),gp=ps.filter(hasXY),ll=geo.map(s=>[s.lat,s.lng]);
+  if(ll.length>1){L.polyline(ll,{color:'#fff',weight:12,opacity:.95,interactive:false}).addTo(layer);L.polyline(ll,{color:'#2346d8',weight:6,interactive:false}).addTo(layer)}
+  gp.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pmk',html:`<img src="${esc(safeSrc(srcOf(p)))}" alt="">`,iconSize:[40,40],iconAnchor:[20,20]}),title:p.cap||'사진',zIndexOffset:-200}).addTo(layer).on('click',()=>openPhoto(p.id)));
+  st.forEach((s,i)=>{if(!hasXY(s))return;const mk=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'mk',html:`<b>${i+1}</b>`,iconSize:[30,30],iconAnchor:[15,15]}),title:s.name}).addTo(layer);
+    if(geo.length<=15)mk.bindTooltip(esc(s.name),{permanent:true,direction:'top',offset:[0,-16],className:'mtip'});mk.on('click',()=>goStop(s.id))});
+  const pts=[...geo,...gp].map(o=>[o.lat,o.lng]),key=t.id+'|'+pts.join(';');
+  if(key!==fitKey){fitKey=key;if(pts.length>1)map.fitBounds(pts,{padding:[50,50],maxZoom:16});else if(pts.length)map.setView(pts[0],15)}
+  $('#mode').textContent=geo.length?`장소 ${geo.length}곳 · 사진 핀 ${gp.length}개`:'장소를 검색하거나 지도에서 찍으면 경로가 그려져요';
+}
+function goStop(id){document.getElementById('stop-'+id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'})}
+function setPick(v){pick=v;const fig=$('#fig');if(!fig)return;fig.classList.toggle('picking',!!v);const b=fig.querySelector('.pick');b.hidden=!v;
+  if(v){b.querySelector('span').textContent=`지도를 눌러 ${v==='add'?'새 장소':'이 장소'}의 위치를 고르세요`;fig.scrollIntoView({block:'center'})}}
+function preview(lat,lng){if(!map)return;if(temp)layer.removeLayer(temp);temp=L.circleMarker([lat,lng],{radius:10,color:'#ff5b3a',weight:4,fillOpacity:.3}).addTo(layer);map.setView([lat,lng],Math.max(map.getZoom(),15))}
+function onPick(llg){const lat=r6(llg.lat),lng=r6(llg.wrap().lng),t=cur();const target=pick;setPick(null);
+  if(target==='add'){const f=$('#addStop [name=xy]');if(f)f.value=`${lat}, ${lng}`;preview(lat,lng);toast('새 장소의 위치를 정했어요');return}
+  const s=(t.stops||[]).find(x=>x.id===target);if(s){s.lat=lat;s.lng=lng;save(t);render();toast(`'${s.name}' 위치를 정했어요`)}}
+
+/* OSM 장소 검색 (Nominatim) */
+async function nominatim(path){const r=await fetch('https://nominatim.openstreetmap.org/'+path+'&format=jsonv2&accept-language=ko');if(!r.ok)throw new Error(r.status);return r.json()}
+async function findPlace(){const f=$('#addStop'),qv=f.name.value.trim(),box=$('#sres');if(!qv)return toast('먼저 장소 이름을 적어 주세요');
+  box.hidden=false;box.innerHTML='<li class="hint">OpenStreetMap에서 찾는 중…</li>';
+  try{const rs=await nominatim('search?limit=6&q='+encodeURIComponent(qv));
+    box.innerHTML=rs.length?rs.map((r,i)=>`<li><button type="button" data-res="${i}">${esc(r.name||r.display_name)}<small>${esc(r.display_name)}</small></button></li>`).join(''):'<li class="hint">찾지 못했어요. 다른 이름으로 검색하거나 지도에서 찍어 주세요.</li>';
+    box._r=rs}catch(e){box.innerHTML='<li class="hint">검색하지 못했어요. 잠시 후 다시 해 주세요.</li>'}}
+function hereNow(){if(!navigator.geolocation)return toast('이 브라우저는 위치를 지원하지 않아요');toast('현재 위치를 찾는 중…');
+  navigator.geolocation.getCurrentPosition(async p=>{const f=$('#addStop');if(!f)return;const lat=r6(p.coords.latitude),lng=r6(p.coords.longitude);
+    f.xy.value=`${lat}, ${lng}`;f.time.value=localStr(new Date());preview(lat,lng);
+    if(!f.name.value.trim()){try{const r=await nominatim(`reverse?lat=${lat}&lon=${lng}&zoom=18`);if(r&&!f.name.value.trim())f.name.value=r.name||(r.display_name||'').split(',')[0]||''}catch(e){}}
+    toast('현재 위치를 넣었어요')},()=>toast('위치 권한이 없거나 위치를 찾지 못했어요'),{enableHighAccuracy:true,timeout:15000})}
+
+/* 사진 */
+async function shrink(file,max){
+  const bmp=await createImageBitmap(file);const r=Math.min(1,max/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*r);c.height=Math.round(bmp.height*r);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(),'image/jpeg',.85))}
+const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+function nearest(t,p){const st=t.stops||[];
+  if(hasXY(p)){const g=st.filter(hasXY);if(g.length){g.sort((a,b)=>km(a,p)-km(b,p));return g[0].id}}
+  if(p.time){const tm=st.filter(s=>s.time);if(tm.length){const v=+new Date(p.time);tm.sort((a,b)=>Math.abs(new Date(a.time)-v)-Math.abs(new Date(b.time)-v));return tm[0].id}}
+  return null}
+async function addPhotos(files){
+  const t=cur();if(!t||t.sample)return;const to=$('#upTo').value;let n=0,fail=0;const prog=$('#prog');
+  for(const file of files){n++;prog.textContent=`사진 ${n}/${files.length} 저장 중…`;
+    try{let meta={};try{if(window.exifr)meta=await exifr.parse(file,{gps:true,pick:['DateTimeOriginal','latitude','longitude','GPSLatitude','GPSLongitude','GPSLatitudeRef','GPSLongitudeRef']})||{}}catch(e){}
+      const p={id:uid(),cap:''};
+      if(Number.isFinite(meta.latitude)&&Number.isFinite(meta.longitude)){p.lat=r6(meta.latitude);p.lng=r6(meta.longitude)}
+      if(meta.DateTimeOriginal instanceof Date&&!isNaN(meta.DateTimeOriginal))p.time=localStr(meta.DateTimeOriginal);
+      const b=await shrink(file,1600);await dbPut('photos',b,p.id);urls[p.id]=URL.createObjectURL(b);
+      if(to==='new'||(to==='auto'&&!(t.stops||[]).length&&(hasXY(p)||p.time))){
+        const s={id:uid(),name:'새 장소 '+((t.stops||[]).length+1),time:p.time||'',note:''};if(hasXY(p)){s.lat=p.lat;s.lng=p.lng}
+        (t.stops=t.stops||[]).push(s);p.stop=s.id;
+        if(hasXY(p))nominatim(`reverse?lat=${p.lat}&lon=${p.lng}&zoom=18`).then(r=>{const nm=r&&(r.name||(r.display_name||'').split(',')[0]);if(nm&&/^새 장소/.test(s.name)){s.name=nm;save(t);render()}}).catch(()=>{})}
+      else p.stop=to==='auto'?nearest(t,p):to;
+      (t.photos=t.photos||[]).push(p);await save(t);render();
+    }catch(e){fail++}}
+  prog.textContent='';toast(fail?`${fail}장은 넣지 못했어요 (HEIC 등 이 브라우저가 못 여는 형식일 수 있어요)`:`사진 ${files.length}장을 추가했어요`);
+}
+function openPhoto(id){const t=cur();const p=(t.photos||[]).find(x=>x.id===id);if(!p)return;const d=$('#pv');d._p=p;
+  $('#pvImg').src=safeSrc(srcOf(p));$('#pvImg').alt=p.cap||'';$('#pvCap').value=p.cap||'';$('#pvCap').disabled=ro;
+  $('#pvStop').innerHTML=stopOpts(t,p.stop,false);$('#pvStop').disabled=ro;$('#pvDel').hidden=ro;
+  $('#pvInfo').textContent=[p.time?fmtDay(p.time)+' '+fmtTime(p.time):'',hasXY(p)?`위치 ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`:'위치 정보 없음'].filter(Boolean).join(' · ');
+  const pm=$('#pvMap');pm.hidden=!hasXY(p);if(hasXY(p))pm.href=osm(p);d.showModal()}
+$('#pvClose').onclick=()=>$('#pv').close();
+$('#pv').addEventListener('close',()=>{const p=$('#pv')._p,t=cur();if(!p||ro)return;const c=$('#pvCap').value.trim(),s=$('#pvStop').value;if(c!==(p.cap||'')||s!==(p.stop||'')){p.cap=c;p.stop=s;save(t);render()}});
+$('#pvDel').onclick=()=>{const t=cur(),p=$('#pv')._p;const i=t.photos.indexOf(p);t.photos.splice(i,1);$('#pv')._p=null;$('#pv').close();save(t);render();
+  toast('사진을 지웠어요',()=>{t.photos.splice(i,0,p);save(t);render()})};
+
+/* 내보내기 · 가져오기 · 공유 */
+function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+async function pack(arr){const photos={};
+  for(const t of arr)for(const p of t.photos||[]){if(p.src||photos[p.id])continue;const b=await dbGet('photos',p.id).catch(()=>null);if(b)photos[p.id]=await toData(b)}
+  return JSON.stringify({app:'trip-log',version:1,exported:new Date().toISOString(),trips:arr.map(clean),photos})}
+async function backupAll(){const arr=list();if(!arr.length)return toast('백업할 여행이 아직 없어요');toast('백업 파일을 만드는 중…');
+  download(`trip-log-backup-${today()}.json`,await pack(arr),'application/json');
+  try{localStorage.setItem('tripLog.backup',localStr(new Date()))}catch(e){}renderSide()}
+async function sendTrip(t){toast('여행 파일을 만드는 중…');const text=await pack([t]),name=`trip-${t.start||today()}-${t.id}.json`;
+  const file=new File([text],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:t.title||'여행 기록'});return}catch(e){if(e.name==='AbortError')return}}
+  download(name,text,'application/json')}
+async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('파일을 읽지 못했어요')}
+  if(!d||d.app!=='trip-log'||!Array.isArray(d.trips))return toast('여행 기록장에서 내보낸 파일이 아니에요');
+  let n=0,skip=0;
+  for(const [id,du] of Object.entries(d.photos||{})){if(typeof du!=='string'||!/^data:image\/(jpeg|png|webp|gif);/.test(du)||!/^[\w-]{1,64}$/.test(id))continue;
+    const b=await (await fetch(du)).blob();await dbPut('photos',b,id);if(urls[id])URL.revokeObjectURL(urls[id]);urls[id]=URL.createObjectURL(b)}
+  for(const t of d.trips){if(!t||typeof t.id!=='string'||!/^[\w-]{1,64}$/.test(t.id))continue;
+    const old=trips[t.id];if(old&&(old.updated||0)>(t.updated||0)){skip++;continue}
+    t.friends=Array.isArray(t.friends)?t.friends.map(String):[];t.stops=Array.isArray(t.stops)?t.stops:[];t.photos=Array.isArray(t.photos)?t.photos:[];
+    delete t.sample;trips[t.id]=t;await dbPut('trips',clean(t));n++}
+  if(d.trips.length===1&&trips[d.trips[0].id])selId=d.trips[0].id;
+  render();toast(`여행 ${n}개를 가져왔어요${skip?` (더 최신 기록이 있는 ${skip}개는 건너뜀)`:''}`)}
+function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[];
+  if(st.length>1)F.push({type:'Feature',properties:{name:t.title||'여행 경로'},geometry:{type:'LineString',coordinates:st.map(s=>[s.lng,s.lat])}});
+  (t.stops||[]).forEach((s,i)=>{if(hasXY(s))F.push({type:'Feature',properties:{name:`${i+1}. ${s.name}`,description:[fmtDay(s.time)+' '+fmtTime(s.time),s.note].filter(x=>x&&x.trim()).join('\n')},geometry:{type:'Point',coordinates:[s.lng,s.lat]}})});
+  (t.photos||[]).forEach(p=>{if(hasXY(p))F.push({type:'Feature',properties:{name:'사진'+(p.cap?': '+p.cap:''),description:p.time?fmtDay(p.time)+' '+fmtTime(p.time):''},geometry:{type:'Point',coordinates:[p.lng,p.lat]}})});
+  return {type:'FeatureCollection',features:F}}
+function summary(t){const st=t.stops||[],geo=st.filter(hasXY);let d=0;for(let i=1;i<geo.length;i++)d+=km(geo[i-1],geo[i]);
+  const L=[`[${t.title||'이름 없는 여행'}] ${fmtDay(t.start)}${t.end&&t.end!==t.start?' – '+fmtDay(t.end):''}`];
+  if((t.friends||[]).length)L.push('함께 간 친구: '+t.friends.join(', '));
+  L.push('');let day='';
+  st.forEach((s,i)=>{const dd=fmtDay(s.time);if(dd&&dd!==day){day=dd;L.push('· '+dd)}const ph=(t.photos||[]).filter(p=>p.stop===s.id).length;
+    L.push(`${i+1}. ${fmtTime(s.time)?fmtTime(s.time)+' ':''}${s.name}${s.note?' — '+s.note:''}${ph?` (사진 ${ph}장)`:''}`)});
+  L.push('');L.push(`장소 ${st.length}곳 · 사진 ${(t.photos||[]).length}장${geo.length>1?` · 직선 거리 약 ${d<10?d.toFixed(1):Math.round(d)}km`:''}`);
+  return L.join('\n')}
+async function copy(text,field){try{await navigator.clipboard.writeText(text);toast('복사했어요')}catch(e){if(field){field.focus();field.select()}toast('자동 복사가 막혀 있어요. 선택된 내용을 직접 복사해 주세요')}}
+const APP=location.origin+location.pathname;
+function openShare(){const t=cur();if(!t)return;
+  $('#shBody').innerHTML=`<section class="shs"><h3>친구에게 여행 보내기</h3>${t.sample?'<p class="hint">예시 여행은 보낼 수 없어요. 내 여행을 만들면 쓸 수 있어요.</p>':`
+   <p class="hint">사진까지 담긴 여행 파일을 만들어 카카오톡 등으로 보내요. 친구는 아래 앱 주소를 열고 왼쪽 아래 <b>파일 가져오기</b>로 열면 똑같이 볼 수 있어요.</p>
+   <div class="btns"><button class="btn" id="shSend">여행 파일 보내기</button><button class="btn ghost" id="shCopyA">앱 주소 복사</button></div>`}</section>
+   <section class="shs"><h3>여행 요약 글</h3><textarea id="shText" readonly aria-label="여행 요약">${esc(summary(t))}</textarea>
+   <div class="btns"><button class="btn" id="shCopyT">요약 복사</button>${navigator.share?'<button class="btn ghost" id="shShareT">다른 앱으로 공유</button>':''}</div></section>
+   <section class="shs"><h3>uMap(OpenStreetMap)에서 지도 만들기</h3>${(t.stops||[]).some(hasXY)?`
+   <p class="hint">경로 파일(GeoJSON)을 내려받아 uMap의 "데이터 가져오기"에 넣으면, 링크로 공유할 수 있는 OSM 지도가 만들어져요.</p>
+   <div class="btns"><button class="btn" id="shGeo">경로 파일 내려받기</button><a class="btn ghost" href="https://umap.openstreetmap.fr/ko/map/new/" target="_blank" rel="noopener" style="text-decoration:none">uMap 열기</a></div>`:'<p class="hint">장소에 위치를 넣으면 쓸 수 있어요.</p>'}
+   <div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="shClose">닫기</button></div></section>`;
+  const d=$('#sh');if(!d.open)d.showModal()}
+$('#sh').addEventListener('click',e=>{const t=cur(),id=e.target.id;
+  if(e.target===$('#sh')||id==='shClose')return $('#sh').close();
+  if(id==='shCopyT')return copy($('#shText').value,$('#shText'));
+  if(id==='shShareT')return navigator.share({title:t.title||'여행 기록',text:summary(t)}).catch(()=>{});
+  if(id==='shCopyA')return copy(APP);
+  if(id==='shSend')return sendTrip(t);
+  if(id==='shGeo')return download(`route-${t.start||today()}-${t.id}.geojson`,JSON.stringify(geojson(t)),'application/geo+json')});
+
+/* 이벤트 */
+function newTrip(){if(!ready)return toast('아직 불러오는 중이에요');const t={id:uid(),title:'',start:today(),end:today(),friends:[],stops:[],photos:[],created:Date.now()};trips[t.id]=t;select(t.id);save(t);setTimeout(()=>$('#tTitle')?.focus(),0)}
+function select(id){selId=id;pick=null;try{localStorage.setItem('tripLog.sel',id)}catch(e){}render();if(innerWidth<900)$('#main').scrollIntoView({block:'start'})}
+$('#newTrip').onclick=newTrip;
+$('#q').oninput=renderSide;
+$('#bkBtn').onclick=backupAll;
+$('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
+$('aside').addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){filterF=filterF===f.dataset.f?null:f.dataset.f;renderSide()}
+  const b=e.target.closest('[data-id]');if(b)select(b.dataset.id)});
+const m=$('#main');
+m.addEventListener('click',e=>{const t=cur();const el=e.target;
+  if(el.closest('#map'))return;
+  if(el.closest('[data-act=new]'))return newTrip();
+  const pp=el.closest('[data-p]');if(pp)return openPhoto(pp.dataset.p);
+  if(el.id==='shareBtn')return openShare();
+  if(el.id==='pickCancel')return setPick(null);
+  if(ro)return;
+  if(el.id==='pickAdd')return setPick('add');
+  if(el.id==='hereBtn')return hereNow();
+  if(el.id==='findBtn')return findPlace();
+  const res=el.closest('[data-res]');if(res){const r=$('#sres')._r[+res.dataset.res],f=$('#addStop');const lat=r6(r.lat),lng=r6(r.lon);f.xy.value=`${lat}, ${lng}`;if(!f.name.value.trim()&&r.name)f.name.value=r.name;$('#sres').hidden=true;preview(lat,lng);return}
+  if(el.dataset.rmf!=null){t.friends.splice(+el.dataset.rmf,1);save(t);render();return}
+  if(el.id==='sortT'){t.stops.sort((a,b)=>(a.time||'9').localeCompare(b.time||'9'));save(t);render();return}
+  if(el.id==='delTrip'){if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='여행 삭제'},4000);return}
+    const cp=t;removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 여행'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
+  const li=el.closest('[data-s]');if(!li)return;const i=t.stops.findIndex(s=>s.id===li.dataset.s);
+  if(el.hasAttribute('data-pick'))return setPick(li.dataset.s);
+  if(el.dataset.mv){const j=i+ +el.dataset.mv;[t.stops[i],t.stops[j]]=[t.stops[j],t.stops[i]];save(t);render()}
+  else if(el.hasAttribute('data-del')){const s=t.stops.splice(i,1)[0];save(t);render();toast(`'${s.name}'을(를) 지웠어요`,()=>{t.stops.splice(i,0,s);save(t);render()})}
+});
+m.addEventListener('input',e=>{const t=cur();if(ro||!t)return;const el=e.target;
+  if(el.id==='tTitle'){t.title=el.value;later(t);renderSide()}
+  else if(el.dataset.k==='name'||el.dataset.k==='note'){const s=t.stops.find(x=>x.id===el.closest('[data-s]').dataset.s);s[el.dataset.k]=el.value;later(t)}});
+m.addEventListener('change',e=>{const t=cur();if(ro||!t)return;const el=e.target;
+  if(el.id==='tStart'||el.id==='tEnd'){t[el.id==='tStart'?'start':'end']=el.value;if(t.start&&t.end&&t.end<t.start)t.end=t.start;save(t);soon();return}
+  if(el.id==='file'){const fs=[...el.files];el.value='';if(fs.length)addPhotos(fs);return}
+  if(el.id==='tTitle'||el.dataset.k==='name'){save(t);soon();return}
+  const k=el.dataset.k;if(k==='time'||k==='xy'){const s=t.stops.find(x=>x.id===el.closest('[data-s]').dataset.s);
+    if(k==='time')s.time=el.value;else{const xy=parseXY(el.value);if(el.value.trim()&&!xy){toast('좌표는 "37.5665, 126.9780"처럼 써 주세요');return}delete s.lat;delete s.lng;if(xy)Object.assign(s,xy)}
+    save(t);soon()}});
+m.addEventListener('keydown',e=>{
+  if(e.target.name==='name'&&e.target.closest('#addStop')&&e.key==='Enter'&&!e.isComposing&&!e.target.form.xy.value.trim()){e.preventDefault();findPlace();return}
+  if(e.target.id==='addF'&&(e.key==='Enter'||e.key===',')&&!e.isComposing){e.preventDefault();const t=cur(),v=e.target.value.trim();
+  if(v&&!t.friends.includes(v)){t.friends.push(v);save(t)}render();$('#addF')?.focus()}});
+m.addEventListener('submit',e=>{e.preventDefault();const t=cur(),f=new FormData(e.target);const xy=parseXY(f.get('xy'));
+  if(String(f.get('xy')).trim()&&!xy)return toast('좌표는 "37.5665, 126.9780"처럼 써 주세요');
+  const s={id:uid(),name:String(f.get('name')).trim(),time:f.get('time')||'',note:String(f.get('note')).trim(),...(xy||{})};
+  (t.stops=t.stops||[]).push(s);save(t);render();$('#addStop [name=name]')?.focus()});
+m.addEventListener('focusout',e=>{if(e.target.id==='addF'&&e.target.value.trim()){const t=cur(),v=e.target.value.trim();if(!t.friends.includes(v)){t.friends.push(v);save(t);setTimeout(render,0)}}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pick)setPick(null)});
+
+/* 시작 */
+render();
+(async()=>{
+  try{idb=await openDB();
+    for(const t of await dbAll('trips'))trips[t.id]=t;
+    const keys=await dbKeys('photos'),used=new Set(Object.values(trips).flatMap(t=>(t.photos||[]).map(p=>p.id)));
+    for(const k of keys){if(!used.has(k)){dbDel('photos',k).catch(()=>{});continue}const b=await dbGet('photos',k);if(b)urls[k]=URL.createObjectURL(b)}
+    setStatus('이 기기에 보관 중 · 가끔 백업해 두세요');
+    navigator.storage?.persist?.().catch(()=>{});
+  }catch(e){setStatus('이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인)')}
+  ready=true;if(!trips[selId])selId=list()[0]?.id||null;render();
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
