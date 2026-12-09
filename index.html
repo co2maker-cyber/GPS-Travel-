@@ -61,6 +61,8 @@ button.chip.on{border-color:var(--co);color:var(--co)}
 .trip.sel{border-color:var(--co)}.trip.sel::before{background:var(--co)}
 .trip strong{font-size:16px}.trip span{font-size:13px;color:var(--mute)}
 .empty{color:var(--mute);font-size:14px;padding:8px 2px}
+.lkcode{font:800 30px/1.2 "Gothic A1",sans-serif;letter-spacing:.18em;text-align:center;background:var(--panel);border-radius:14px;padding:14px 8px;user-select:all}
+.welcome{background:var(--panel);border-radius:20px;padding:24px 20px;display:grid;gap:12px}.welcome h2{margin:0}.welcome p{margin:0}
 .note{background:var(--panel);border-radius:14px;padding:12px 16px;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .ttl{width:100%;border:0;background:none;font:800 clamp(28px,4vw,42px)/1.1 "Gothic A1",sans-serif;letter-spacing:-.02em;padding:4px 0;border-bottom:2px dashed transparent}
 .ttl:hover:not(:disabled),.ttl:focus{border-bottom-color:var(--line);outline:none}
@@ -177,6 +179,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
     <div class="lbl">함께한 친구</div>
     <div class="chips" id="fr"></div>
     <div class="lbl">여행 목록</div>
+    <button class="btn ghost" id="linkBtn" style="width:100%;justify-content:center;margin-bottom:8px">다른 기기와 연결</button>
     <button class="btn ghost" id="joinBtn" style="width:100%;justify-content:center;margin-bottom:10px">초대 코드로 참여</button>
     <ul class="trips" id="list"></ul>
     <div class="bk"><div class="lbl" style="margin:0 2px">백업 · 가져오기</div>
@@ -197,6 +200,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
   </div>
 </dialog>
 <dialog id="ins" aria-label="앱으로 설치"><div class="pvb" id="insBody"></div></dialog>
+<dialog id="lk" aria-label="다른 기기와 연결"><div class="pvb" id="lkBody"></div></dialog>
 <dialog id="jn" aria-label="초대 코드로 참여"><form class="pvb" id="jnForm"><h3 style="margin:0">초대 코드로 참여</h3>
   <p class="hint" style="margin:0">친구에게 받은 6자리 코드와 내 이름을 넣어 주세요.</p>
   <input class="field" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="초대 코드 (예: K7PX3M)" aria-label="초대 코드" style="text-transform:uppercase;letter-spacing:.15em;font-weight:700">
@@ -233,24 +237,11 @@ const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlat
 const plug=n=>NATIVE&&CAP.registerPlugin?CAP.registerPlugin(n):null;
 const BG=plug('BackgroundGeolocation'),FS=plug('Filesystem'),SHARE=plug('Share'),NOTI=plug('LocalNotifications');
 
-/* 예시 데이터: 저장되지 않음 */
-const tile=(a,b,t)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><path d="M0 84 Q30 70 60 82 T120 78 V120 H0Z" fill="#fff" opacity=".35"/><circle cx="88" cy="34" r="12" fill="#fff" opacity=".7"/><text x="10" y="112" font-size="11" fill="#fff" font-family="sans-serif">${t}</text></svg>`);
-const SAMPLE={id:'sample',title:'부산 1박 2일',start:'2026-10-03',end:'2026-10-04',friends:['지민','서연','현우'],sample:true,
- stops:[{id:'s1',name:'부산역',time:'2026-10-03T10:20',lat:35.1151,lng:129.0415,note:'KTX 도착, 어묵 하나씩'},
- {id:'s2',name:'감천문화마을',time:'2026-10-03T12:30',lat:35.0975,lng:129.0106,note:'어린왕자 동상 앞 줄 30분'},
- {id:'s3',name:'자갈치시장',time:'2026-10-03T15:10',lat:35.0966,lng:129.0306,note:'회 한 접시 나눠 먹음'},
- {id:'s4',name:'광안리 해변',time:'2026-10-03T19:40',lat:35.1532,lng:129.1187,note:'드론쇼 보고 숙소로'},
- {id:'s5',name:'해운대 해수욕장',time:'2026-10-04T10:00',lat:35.1587,lng:129.1604,note:'마지막 단체 사진'}],
- photos:[{id:'p1',stop:'s2',lat:35.0979,lng:129.0101,time:'2026-10-03T12:48',cap:'골목 계단에서',src:tile('#ff9a62','#ff5b3a','감천')},
- {id:'p2',stop:'s3',lat:35.0962,lng:129.0312,time:'2026-10-03T15:30',cap:'',src:tile('#5bc0eb','#2346d8','자갈치')},
- {id:'p3',stop:'s4',lat:35.1545,lng:129.1172,time:'2026-10-03T20:10',cap:'광안대교 야경',src:tile('#3a3f8f','#120f3a','광안리')},
- {id:'p4',stop:'s5',lat:35.1590,lng:129.1620,time:'2026-10-04T10:20',cap:'넷이서',src:tile('#8fd3fe','#3b82c4','해운대')}]};
-
 let trips={},selId=null,filterF=null,ro=false,ready=false,pick=null;
 const urls={};const srcOf=p=>p.src||urls[p.id]||(p.path&&signed[p.path])||'';
 try{selId=localStorage.getItem('tripLog.sel')}catch(e){}
 const list=()=>Object.values(trips).sort((a,b)=>(b.start||'').localeCompare(a.start||'')||(b.created||0)-(a.created||0));
-const cur=()=>trips[selId]||(Object.keys(trips).length?null:SAMPLE);
+const cur=()=>trips[selId]||null;
 function setStatus(t){$('#status').textContent=t}
 function toast(msg,act,label){const t=$('#toast');$('#tMsg').textContent=msg;const b=$('#tAct');b.hidden=!act;b.textContent=label||'되돌리기';b.onclick=()=>{act&&act();t.classList.remove('show')};t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),act?6000:2800)}
 
@@ -285,7 +276,8 @@ const fromStop=r=>{const s={id:r.id,name:r.name||'',time:r.time||'',note:r.note|
 const photoRow=(p,tid)=>({id:p.id,trip_id:tid,stop_id:N(p.stop),lat:hasXY(p)?p.lat:null,lng:hasXY(p)?p.lng:null,time:N(p.time),cap:p.cap||'',path:p.path||null});
 const photoNorm=r=>({id:r.id,trip_id:r.trip_id,stop_id:N(r.stop_id),lat:r.lat??null,lng:r.lat==null?null:r.lng,time:N(r.time),cap:r.cap||'',path:r.path||null});
 const fromPhoto=r=>{const p={id:r.id,stop:r.stop_id||'',time:r.time||'',cap:r.cap||'',path:r.path,by:r.created_by};if(r.lat!=null&&r.lng!=null){p.lat=r.lat;p.lng=r.lng}return p};
-const emptyBase=()=>({trip:'',stops:{},photos:{}});
+const emptyBase=()=>({trip:'',stops:{},photos:{},track:'[]'});
+const trkJ=t=>J(t.track||[]);const trkAt={};
 async function sbq(pr){const {data,error}=await pr;if(error)throw error;return data}
 async function ensureAuth(){if(!SB)throw new Error('서버가 아직 연결되지 않았어요');if(meId)return meId;
   const {data:{session}}=await SB.auth.getSession();if(session){meId=session.user.id;return meId}
@@ -301,8 +293,9 @@ function diff(t){const b=base[t.id]||emptyBase(),d={trip:null,stops:[],photos:[]
   for(const id in b.stops)if(!(t.stops||[]).some(s=>s.id===id))d.delS.push(id);
   for(const p of t.photos||[]){if(!p.path){if(!p.src)d.upload.push(p);continue}const r=photoRow(p,t.id);if(J(r)!==b.photos[p.id])d.photos.push(r)}
   for(const id in b.photos)if(!(t.photos||[]).some(p=>p.id===id))d.delP.push(id);
+  d.track=trkJ(t)!==(b.track??'[]');
   return d}
-const pendingCount=t=>{if(!t.share)return 0;const d=diff(t);return (d.trip?1:0)+d.stops.length+d.photos.length+d.delS.length+d.delP.length+d.upload.length};
+const pendingCount=t=>{if(!t.share)return 0;const d=diff(t);return (d.trip?1:0)+(d.track?1:0)+d.stops.length+d.photos.length+d.delS.length+d.delP.length+d.upload.length};
 
 async function push(t){const b=base[t.id]||(base[t.id]=emptyBase());let d=diff(t);
   let k=0;for(const p of d.upload){k++;syncNote(t,`사진 올리는 중 ${k}/${d.upload.length}`);
@@ -317,6 +310,10 @@ async function push(t){const b=base[t.id]||(base[t.id]=emptyBase());let d=diff(t
   if(d.delP.length){const paths=d.delP.map(id=>{try{return JSON.parse(b.photos[id]).path}catch(e){return null}}).filter(Boolean);
     await sbq(SB.from('photos').delete().in('id',d.delP));d.delP.forEach(id=>delete b.photos[id]);
     if(paths.length)SB.storage.from('photos').remove(paths).catch(()=>{})}
+  // GPS 경로: 기록 중에는 1분에 한 번만 올려요
+  if(d.track&&!(rec&&rec.tid===t.id&&Date.now()-(trkAt[t.id]||0)<60000)){const tj=trkJ(t);
+    await sbq(SB.from('tracks').upsert({trip_id:t.id,user_id:meId,data:JSON.parse(tj)}));b.track=tj;trkAt[t.id]=Date.now()}
+  else if(d.track)queueSync(t.id,61000-(Date.now()-(trkAt[t.id]||0)));
   await saveBase(t.id)}
 
 /* 서버에서 받아와 합치기 */
@@ -328,9 +325,10 @@ function mergeList(loc,toRow,rows,norm,from,ob,nb){const lm=new Map(loc.map((x,i
   for(const [id,l] of lm)if(!nb[id]&&!(ob[id]&&l.r===ob[id])&&!out.includes(l.x))out.push(l.x); // 새로 만든 것은 두고, 친구가 지운 것은 빼요
   return out}
 async function pull(t){const tid=t.id;
-  const [tr,st,ph,mb]=await Promise.all([SB.from('trips').select('*').eq('id',tid).maybeSingle(),SB.from('stops').select('*').eq('trip_id',tid),SB.from('photos').select('*').eq('trip_id',tid),SB.from('members').select('user_id,name').eq('trip_id',tid)]);
-  for(const x of [tr,st,ph,mb])if(x.error)throw x.error;
-  if(!tr.data){t.share.lost=true;await dbPut('trips',clean(t));return}
+  const [tr,st,ph,mb,tk]=await Promise.all([SB.from('trips').select('*').eq('id',tid).maybeSingle(),SB.from('stops').select('*').eq('trip_id',tid),SB.from('photos').select('*').eq('trip_id',tid),SB.from('members').select('user_id,name').eq('trip_id',tid),SB.from('tracks').select('user_id,data').eq('trip_id',tid)]);
+  for(const x of [tr,st,ph,mb,tk])if(x.error)throw x.error;
+  if(!tr.data){if(linkCode()){removeTrip(t);delete base[tid];dbDel('base',tid).catch(()=>{});if(selId===tid)selId=list()[0]?.id||null;return}
+    t.share.lost=true;await dbPut('trips',clean(t));return}
   const ob=base[tid]||emptyBase(),nb=emptyBase();
   const sn=tripNorm(tr.data);nb.trip=J(sn);
   if(J(tripRow(t))===ob.trip||!ob.trip){t.title=sn.title;t.start=sn.start_date||'';t.end=sn.end_date||'';t.friends=[...sn.friends]}
@@ -342,7 +340,8 @@ async function pull(t){const tid=t.id;
   t.stops=stops;
   t.photos=mergeList(t.photos||[],p=>photoRow(p,tid),ph.data,photoNorm,fromPhoto,ob.photos,nb.photos);
   t.members=Object.fromEntries(mb.data.map(m=>[m.user_id,m.name||'친구']));
-  base[tid]=nb;t.share.synced=Date.now();
+  t.others=Object.fromEntries(tk.data.filter(r=>r.user_id!==meId&&Array.isArray(r.data)&&r.data.length).map(r=>[r.user_id,r.data]));
+  nb.track=ob.track??'[]';base[tid]=nb;t.share.synced=Date.now();
   await dbPut('trips',clean(t));await saveBase(tid);
   fetchPhotos(t)}
 
@@ -377,7 +376,7 @@ let chan=null,chanTid=null;
 function watch(){const t=cur();const tid=t&&t.share&&!t.share.lost&&SB?t.id:null;if(tid===chanTid)return;
   if(chan){SB.removeChannel(chan);chan=null}chanTid=tid;if(!tid)return;
   ensureAuth().then(()=>{if(chanTid!==tid)return;chan=SB.channel('trip-'+tid);
-    for(const tb of ['stops','photos','members'])chan.on('postgres_changes',{event:'*',schema:'public',table:tb,filter:'trip_id=eq.'+tid},()=>queueSync(tid,600));
+    for(const tb of ['stops','photos','members','tracks'])chan.on('postgres_changes',{event:'*',schema:'public',table:tb,filter:'trip_id=eq.'+tid},()=>queueSync(tid,600));
     chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'trips',filter:'id=eq.'+tid},()=>queueSync(tid,600));
     chan.subscribe()}).catch(()=>{})}
 setInterval(()=>{const t=cur();if(t&&t.share&&document.visibilityState==='visible'&&navigator.onLine)sync(t.id)},20000);
@@ -387,7 +386,7 @@ document.addEventListener('visibilitychange',()=>{const t=cur();if(document.visi
 /* 함께 기록 시작 · 참여 · 나가기 */
 async function startShare(t,name){await ensureAuth();
   await sbq(SB.from('trips').insert(tripRow(t)));
-  await sbq(SB.from('members').update({name}).eq('trip_id',t.id).eq('user_id',meId));
+  if(name)await sbq(SB.from('members').update({name}).eq('trip_id',t.id).eq('user_id',meId));
   if(name&&!(t.friends||[]).includes(name))(t.friends=t.friends||[]).push(name);
   t.share={code:null};base[t.id]=emptyBase();base[t.id].trip=J(tripRow({...t,friends:t.friends.filter(f=>f!==name)}));
   await dbPut('trips',clean(t));await sync(t.id)}
@@ -396,8 +395,50 @@ async function joinTrip(code,name){await ensureAuth();
   let t=trips[tid];if(!t){t={id:tid,title:'',start:'',end:'',friends:[],stops:[],photos:[],created:Date.now()};trips[tid]=t}
   t.share={code:code.toUpperCase()};if(!base[tid])base[tid]=emptyBase();
   await dbPut('trips',clean(t));await sync(tid);select(tid);return t}
-async function leaveTrip(t){try{await ensureAuth();await sbq(SB.from('members').delete().eq('trip_id',t.id).eq('user_id',meId))}catch(e){}
+async function leaveTrip(t){try{await ensureAuth();await sbq(SB.rpc('drop_trip',{p_trip:t.id}))}catch(e){}
   delete t.share;delete t.members;delete base[t.id];dbDel('base',t.id).catch(()=>{});await save(t)}
+/* 내 기기 연결: 같은 연결 코드를 넣은 기기들(휴대폰 앱·웹)은 모든 여행을 자동으로 맞춰요 */
+const linkCode=()=>{try{return localStorage.getItem('tripLog.link')||''}catch(e){return ''}};
+const setLink=v=>{try{v?localStorage.setItem('tripLog.link',v):localStorage.removeItem('tripLog.link')}catch(e){}};
+const sharing={};let linkBusy=false;
+async function linkSync(){if(!SB||!linkCode()||linkBusy||!navigator.onLine)return;linkBusy=true;
+  try{await ensureAuth();
+    for(const t of list())if(!t.share&&!sharing[t.id]){sharing[t.id]=1;try{await startShare(t,'')}catch(e){}finally{delete sharing[t.id]}}
+    const ids=await sbq(SB.rpc('sync_link'));let added=0;
+    for(const r of ids||[]){const tid=typeof r==='string'?r:r.sync_link;if(!tid||trips[tid])continue;
+      const t={id:tid,title:'',start:'',end:'',friends:[],stops:[],photos:[],created:Date.now(),share:{code:null}};trips[tid]=t;base[tid]=emptyBase();
+      await dbPut('trips',clean(t));added++;await sync(tid)}
+    if(added){if(!trips[selId])selId=list()[0]?.id||null;render();toast(`연결된 기기에서 여행 ${added}개를 받았어요`)}}
+  catch(e){}finally{linkBusy=false}}
+const lq={};function linkSoon(ms=1500){clearTimeout(lq.h);lq.h=setTimeout(linkSync,ms)}
+setInterval(()=>{if(document.visibilityState==='visible')linkSync()},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')linkSync()});
+addEventListener('online',()=>linkSync());
+const srvErr=e=>{const m=e&&e.message||String(e);return /anonymous_provider_disabled|Anonymous sign-ins are disabled/i.test(m)?'서버에서 익명 로그인이 꺼져 있어요 (Supabase 설정 필요)':/schema cache|does not exist|PGRST20/i.test(m)?'서버 표가 아직 없어요 (schema.sql 실행 필요)':!navigator.onLine?'인터넷에 연결된 뒤 다시 해 주세요':m};
+function openLink(){if(!SB)return toast('아직 서버가 연결되지 않았어요');const c=linkCode();
+  $('#lkBody').innerHTML=c?`<h3 style="margin:0">다른 기기와 연결됨</h3>
+    <p class="hint" style="margin:0">다른 기기(휴대폰 앱이나 웹)에서 <b>다른 기기와 연결</b>을 누르고 아래 코드를 넣으면 같은 여행 기록이 보여요.</p>
+    <div class="lkcode">${esc(c)}</div>
+    <div class="btns"><button class="btn" id="lkCopy">코드 복사</button><button class="btn ghost" id="lkNow">지금 맞추기</button><button class="btn ghost" id="lkLeave">연결 끊기</button></div>
+    <div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="lkClose">닫기</button></div>`
+  :`<h3 style="margin:0">다른 기기와 연결</h3>
+    <p class="hint" style="margin:0">휴대폰 앱과 웹처럼 <b>내 기기끼리</b> 모든 여행(장소·사진·GPS 경로)을 자동으로 맞춰요.</p>
+    <section class="shs"><b>처음 연결하는 기기라면</b><div class="btns"><button class="btn" id="lkMake">연결 코드 만들기</button></div></section>
+    <section class="shs"><b>이미 코드가 있다면</b><form id="lkForm" class="btns"><input class="field" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="연결 코드 8자리" aria-label="연결 코드" style="text-transform:uppercase;letter-spacing:.12em;font-weight:700;flex:1;min-width:0"><button class="btn" id="lkGo">연결</button></form></section>
+    <div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="lkClose">닫기</button></div>`;
+  if(!$('#lk').open)$('#lk').showModal()}
+async function linkDo(fn,btn,label,close){const done=()=>linkBtnText();setTimeout(done,0);if(btn){btn.disabled=true;btn.textContent=label}
+  try{await ensureAuth();await fn();linkBtnText();if(close)$('#lk').close();else openLink();linkSync()}catch(e){toast(/invalid code/.test(e.message||'')?'연결 코드가 맞지 않아요':'연결하지 못했어요: '+srvErr(e))}
+  finally{if(btn&&btn.isConnected){btn.disabled=false}}}
+$('#lk').addEventListener('click',e=>{const id=e.target.id;
+  if(id==='lkClose')return $('#lk').close();
+  if(id==='lkMake')return linkDo(async()=>{setLink(await sbq(SB.rpc('create_link')));toast('연결 코드를 만들었어요. 다른 기기에서 이 코드를 넣어 주세요')},e.target,'만드는 중…');
+  if(id==='lkCopy')return copy(linkCode());
+  if(id==='lkNow'){linkSync();for(const t of list())if(t.share)sync(t.id);return toast('맞추는 중이에요')}
+  if(id==='lkLeave'){if(!e.target._arm){e.target._arm=1;e.target.textContent='정말 끊을까요?';return}
+    return linkDo(async()=>{await sbq(SB.rpc('leave_link'));setLink('');toast('연결을 끊었어요. 이 기기의 기록은 그대로예요')},e.target,'끊는 중…')}});
+$('#lk').addEventListener('submit',e=>{e.preventDefault();const code=e.target.code.value.trim().toUpperCase();if(!code)return;
+  linkDo(async()=>{setLink(await sbq(SB.rpc('join_link',{p_code:code})));toast('연결했어요! 여행 기록을 맞추는 중이에요')},$('#lkGo'),'연결 중…',true)});
 const inviteLink=t=>APP+'#join-'+t.share.code;
 const nameOf=(t,uid)=>t.members&&uid?t.members[uid]||'':'';
 
@@ -424,7 +465,11 @@ function renderMain(){
 }
 function renderBody(){
   const t=cur();ro=!!(t&&t.sample);const m=$('#main');
-  if(!t){m.innerHTML='<p class="empty">왼쪽에서 여행을 고르세요.</p>';return}
+  if(!t){if(mapBox.parentNode)mapBox.remove();watch();
+    m.innerHTML=Object.keys(trips).length?'<p class="empty">왼쪽에서 여행을 고르세요.</p>':`<div class="welcome"><h2>첫 여행을 만들어 볼까요?</h2>
+    <p class="hint">여행을 만들고 <b>● GPS 경로 기록</b>을 켜면 사진이 없어도 다닌 길이 지도에 그려져요. 장소와 사진도 함께 남길 수 있어요.</p>
+    <div class="btns"><button class="btn" data-act="new">+ 새 여행 만들기</button>${SB?'<button class="btn ghost" data-act="link">다른 기기와 연결</button>':''}</div>
+    ${SB?'<p class="hint">휴대폰 앱과 웹을 함께 쓰려면 <b>다른 기기와 연결</b>을 눌러 연결 코드를 넣어 주세요. 기록이 자동으로 양쪽에 맞춰져요.</p>':''}</div>`;return}
   const st=t.stops||[],ps=t.photos||[],geo=st.filter(hasXY);
   let dist=0;for(let i=1;i<geo.length;i++)dist+=km(geo[i-1],geo[i]);
   const dis=ro?' disabled':'';
@@ -512,9 +557,11 @@ async function findPlace(){const f=$('#addStop'),qv=f.name.value.trim(),box=$('#
    t.track = [[ [위도,경도,초], ... ], ...]  (기록을 켤 때마다 구간 하나) — 이 기기에만 저장 */
 const REC_KEY='tripLog.rec';
 let rec=null,trkLine=null,trkCase=null,meDot=null;
-const trkLL=t=>(t.track||[]).filter(g=>g.length>1).map(g=>g.map(q=>[q[0],q[1]]));
+const allTrk=t=>[...(t.track||[]),...Object.values(t.others||{}).flat()].filter(g=>Array.isArray(g));
+const trkLL=t=>allTrk(t).filter(g=>g.length>1).map(g=>g.map(q=>[q[0],q[1]]));
 const fmtKm=d=>d<10?d.toFixed(1):String(Math.round(d));
-function trkKm(t){let d=0;for(const g of t.track||[])for(let i=1;i<g.length;i++)d+=km({lat:g[i-1][0],lng:g[i-1][1]},{lat:g[i][0],lng:g[i][1]});return d}
+const segKm=gs=>{let d=0;for(const g of gs||[])for(let i=1;i<g.length;i++)d+=km({lat:g[i-1][0],lng:g[i-1][1]},{lat:g[i][0],lng:g[i][1]});return d};
+function trkKm(t){return Math.max(segKm(t.track),...Object.values(t.others||{}).map(segKm))} // 여러 기기가 같은 길을 기록해도 거리는 가장 긴 것 하나
 const trkN=t=>(t.track||[]).reduce((n,g)=>n+g.length,0);
 function recHTML(t){if(!t)return'';
   if(rec&&rec.tid!==t.id){const o=trips[rec.tid];return `<button class="btn recon" id="recBtn">■ 기록 멈추기</button><span><span class="recdot"></span>'${esc(o&&o.title||'이름 없는 여행')}'에서 경로 기록 중</span>`}
@@ -626,7 +673,7 @@ async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(
     const old=trips[t.id];if(old&&(old.updated||0)>(t.updated||0)){skip++;continue}
     t.friends=Array.isArray(t.friends)?t.friends.map(String):[];t.stops=Array.isArray(t.stops)?t.stops:[];t.photos=Array.isArray(t.photos)?t.photos:[];
     t.track=Array.isArray(t.track)?t.track.filter(Array.isArray).map(g=>g.filter(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])).map(q=>[+q[0],+q[1],+q[2]||0])).filter(g=>g.length):[];
-    delete t.sample;delete t.share;delete t.members;trips[t.id]=t;await dbPut('trips',clean(t));n++}
+    delete t.sample;delete t.share;delete t.members;delete t.others;trips[t.id]=t;await dbPut('trips',clean(t));n++}
   if(d.trips.length===1&&trips[d.trips[0].id])selId=d.trips[0].id;
   render();toast(`여행 ${n}개를 가져왔어요${skip?` (더 최신 기록이 있는 ${skip}개는 건너뜀)`:''}`)}
 function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[],tk=(t.track||[]).filter(g=>g.length>1);
@@ -679,13 +726,14 @@ $('#sh').addEventListener('click',e=>{const t=cur(),id=e.target.id;
   if(id==='shGeo')return download(`route-${t.start||today()}-${t.id}.geojson`,JSON.stringify(geojson(t)),'application/geo+json')});
 
 /* 이벤트 */
-function newTrip(){if(!ready)return toast('아직 불러오는 중이에요');const t={id:uid(),title:'',start:today(),end:today(),friends:[],stops:[],photos:[],created:Date.now()};trips[t.id]=t;select(t.id);save(t);setTimeout(()=>$('#tTitle')?.focus(),0)}
+function newTrip(){if(!ready)return toast('아직 불러오는 중이에요');linkSoon(3000);const t={id:uid(),title:'',start:today(),end:today(),friends:[],stops:[],photos:[],created:Date.now()};trips[t.id]=t;select(t.id);save(t);setTimeout(()=>$('#tTitle')?.focus(),0)}
 function select(id){selId=id;pick=null;try{localStorage.setItem('tripLog.sel',id)}catch(e){}render();if(innerWidth<900)$('#main').scrollIntoView({block:'start'})}
 $('#newTrip').onclick=newTrip;
 $('#q').oninput=renderSide;
 $('#bkBtn').onclick=backupAll;
 function openJoin(code){if(!SB)return toast('아직 서버가 연결되지 않았어요');const f=$('#jnForm');if(code)f.code.value=code;if(!f.name.value)f.name.value=myName();if(!$('#jn').open)$('#jn').showModal();(code?f.name:f.code).focus()}
-$('#joinBtn').onclick=()=>openJoin('');
+$('#joinBtn').onclick=()=>openJoin('');$('#linkBtn').onclick=openLink;
+function linkBtnText(){const b=$('#linkBtn');if(b){b.hidden=!SB;b.textContent=linkCode()?'기기 연결됨 · 코드 보기':'다른 기기와 연결'}}
 $('#jnClose').onclick=()=>$('#jn').close();
 $('#jnForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,code=f.code.value.trim().toUpperCase(),name=f.name.value.trim();if(!code||!name)return;
   setMyName(name);const b=$('#jnGo');b.disabled=true;b.textContent='참여하는 중…';
@@ -701,6 +749,7 @@ const m=$('#main');
 m.addEventListener('click',e=>{const t=cur();const el=e.target;
   if(el.closest('#map'))return;
   if(el.closest('[data-act=new]'))return newTrip();
+  if(el.closest('[data-act=link]'))return openLink();
   const pp=el.closest('[data-p]');if(pp)return openPhoto(pp.dataset.p);
   if(el.id==='shareBtn')return openShare();
   if(el.id==='syncNow'){sync(t.id);return}
@@ -716,8 +765,8 @@ m.addEventListener('click',e=>{const t=cur();const el=e.target;
   if(el.dataset.rmf!=null){t.friends.splice(+el.dataset.rmf,1);save(t);render();return}
   if(el.id==='sortT'){t.stops.sort((a,b)=>(a.time||'9').localeCompare(b.time||'9'));save(t);render();return}
   if(el.id==='delTrip'){if(el._arm&&rec&&rec.tid===t.id)stopRec(true);if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='여행 삭제'},4000);return}
-    const cp=t;if(t.share){const tid=t.id;ensureAuth().then(()=>sbq(SB.from('members').delete().eq('trip_id',tid).eq('user_id',meId))).catch(()=>{});delete base[tid];dbDel('base',tid).catch(()=>{});
-      removeTrip(t);selId=list()[0]?.id||null;render();return toast('이 기기에서 지우고 함께 기록에서 나왔어요. 친구들의 기록은 그대로예요.')}
+    const cp=t;if(t.share){const tid=t.id;ensureAuth().then(()=>sbq(SB.rpc('drop_trip',{p_trip:tid}))).catch(()=>{});delete base[tid];dbDel('base',tid).catch(()=>{});
+      removeTrip(t);selId=list()[0]?.id||null;render();return toast(linkCode()?'여행을 지웠어요. 연결된 내 기기에서도 지워져요.':'이 기기에서 지우고 함께 기록에서 나왔어요. 친구들의 기록은 그대로예요.')}
     removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 여행'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
   const li=el.closest('[data-s]');if(!li)return;const i=t.stops.findIndex(s=>s.id===li.dataset.s);
   if(el.hasAttribute('data-pick'))return setPick(li.dataset.s);
@@ -759,7 +808,7 @@ render();
   ready=true;$('#newTrip').disabled=false;if(!trips[selId])selId=list()[0]?.id||null;render();
   for(const t of Object.values(trips))if(t.share)sync(t.id);
   try{const rt=localStorage.getItem(REC_KEY);if(rt&&trips[rt])startRec(trips[rt],true);else if(rt)localStorage.removeItem(REC_KEY)}catch(e){}
-  checkJoinHash();
+  checkJoinHash();linkBtnText();linkSync();
 })();
 /* 홈 화면 앱 설치 안내 */
 const UA=navigator.userAgent;

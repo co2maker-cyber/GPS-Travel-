@@ -173,3 +173,144 @@ do $$ begin
   begin alter publication supabase_realtime add table public.photos;  exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.members; exception when duplicate_object then null; end;
 end $$;
+
+-- ─────────────────────────────────────────────
+-- GPS 이동 경로 (사람(기기)마다 한 줄씩, 서로 덮어쓰지 않아요)
+create table if not exists public.tracks (
+  trip_id     text not null references public.trips(id) on delete cascade,
+  user_id     uuid not null default auth.uid(),
+  data        jsonb not null default '[]',
+  updated_at  timestamptz not null default now(),
+  primary key (trip_id, user_id)
+);
+drop trigger if exists tracks_touch on public.tracks;
+create trigger tracks_touch before update on public.tracks for each row execute function public.touch();
+alter table public.tracks enable row level security;
+drop policy if exists tracks_select on public.tracks;
+create policy tracks_select on public.tracks for select to authenticated using (public.is_member(trip_id));
+drop policy if exists tracks_insert on public.tracks;
+create policy tracks_insert on public.tracks for insert to authenticated with check (user_id = auth.uid() and public.is_member(trip_id));
+drop policy if exists tracks_update on public.tracks;
+create policy tracks_update on public.tracks for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and public.is_member(trip_id));
+drop policy if exists tracks_delete on public.tracks;
+create policy tracks_delete on public.tracks for delete to authenticated using (user_id = auth.uid());
+
+-- ─────────────────────────────────────────────
+-- 내 기기 연결: 휴대폰 앱과 웹처럼 내 기기끼리 모든 여행을 자동으로 맞춰요
+create table if not exists public.links (
+  code        text primary key,
+  created_at  timestamptz not null default now()
+);
+create table if not exists public.link_members (
+  code       text not null references public.links(code) on delete cascade,
+  user_id    uuid not null unique,
+  joined_at  timestamptz not null default now(),
+  primary key (code, user_id)
+);
+alter table public.links        enable row level security;  -- 정책 없음: 아래 함수로만 사용
+alter table public.link_members enable row level security;
+
+create or replace function public.gen_link_code() returns text
+language plpgsql volatile set search_path = public as $$
+declare abc text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; c text;
+begin
+  loop
+    c := '';
+    for i in 1..8 loop c := c || substr(abc, 1 + floor(random() * length(abc))::int, 1); end loop;
+    exit when not exists (select 1 from public.links where code = c);
+  end loop;
+  return c;
+end $$;
+
+-- 같은 연결 그룹의 기기들이 서로의 여행에 모두 들어가게 하고, 내 여행 목록을 돌려줘요
+create or replace function public.sync_link() returns setof text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception 'login required'; end if;
+  select code into c from public.link_members where user_id = auth.uid();
+  if c is not null then
+    insert into public.members(trip_id, user_id, name)
+      select distinct on (m.trip_id, g.user_id) m.trip_id, g.user_id, m.name
+      from public.link_members s
+      join public.members m on m.user_id = s.user_id
+      join public.link_members g on g.code = s.code
+      where s.code = c
+      on conflict do nothing;
+  end if;
+  return query select trip_id from public.members where user_id = auth.uid();
+end $$;
+
+create or replace function public.my_link() returns text
+language sql stable security definer set search_path = public as $$
+  select code from public.link_members where user_id = auth.uid();
+$$;
+
+create or replace function public.create_link() returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception 'login required'; end if;
+  select code into c from public.link_members where user_id = auth.uid();
+  if c is not null then return c; end if;
+  c := public.gen_link_code();
+  insert into public.links(code) values (c);
+  insert into public.link_members(code, user_id) values (c, auth.uid());
+  return c;
+end $$;
+
+create or replace function public.join_link(p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text := upper(trim(coalesce(p_code, '')));
+begin
+  if auth.uid() is null then raise exception 'login required'; end if;
+  if not exists (select 1 from public.links where code = c) then raise exception 'invalid code'; end if;
+  delete from public.link_members where user_id = auth.uid();
+  insert into public.link_members(code, user_id) values (c, auth.uid());
+  perform public.sync_link();
+  return c;
+end $$;
+
+create or replace function public.leave_link() returns void
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  delete from public.link_members where user_id = auth.uid() returning code into c;
+  if c is not null and not exists (select 1 from public.link_members where code = c) then
+    delete from public.links where code = c;
+  end if;
+end $$;
+
+-- 여행 지우기/나가기: 나(와 연결된 내 기기들)를 여행에서 빼고, 남은 사람이 없으면 여행을 지워요
+create or replace function public.drop_trip(p_trip text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if auth.uid() is null then raise exception 'login required'; end if;
+  if not public.is_member(p_trip) then return false; end if;
+  select code into c from public.link_members where user_id = auth.uid();
+  delete from public.members where trip_id = p_trip
+    and (user_id = auth.uid() or user_id in (select user_id from public.link_members where code = c));
+  if not exists (select 1 from public.members where trip_id = p_trip) then
+    delete from public.trips where id = p_trip;
+    return true;
+  end if;
+  return false;
+end $$;
+
+revoke all on function public.sync_link()      from public, anon;
+revoke all on function public.my_link()        from public, anon;
+revoke all on function public.create_link()    from public, anon;
+revoke all on function public.join_link(text)  from public, anon;
+revoke all on function public.leave_link()     from public, anon;
+revoke all on function public.drop_trip(text)  from public, anon;
+grant execute on function public.sync_link()     to authenticated;
+grant execute on function public.my_link()       to authenticated;
+grant execute on function public.create_link()   to authenticated;
+grant execute on function public.join_link(text) to authenticated;
+grant execute on function public.leave_link()    to authenticated;
+grant execute on function public.drop_trip(text) to authenticated;
+
+do $$ begin
+  begin alter publication supabase_realtime add table public.tracks; exception when duplicate_object then null; end;
+end $$;
