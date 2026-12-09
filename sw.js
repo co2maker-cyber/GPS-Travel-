@@ -1,7 +1,7 @@
 // 앱 화면과 라이브러리만 저장해 둬서, 인터넷이 약해도 기록을 열 수 있게 해요.
 // 지도 타일과 장소 검색은 OpenStreetMap 정책에 따라 저장하지 않고 매번 받아요.
-const CACHE = 'trip-log-v3';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'];
+const CACHE = 'trip-log-v4';
+const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon.svg', './icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
   self.skipWaiting();

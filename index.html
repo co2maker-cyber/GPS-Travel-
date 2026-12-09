@@ -101,6 +101,12 @@ html{-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}
 .inst p{margin:0;flex:1 1 260px}
 .steps{margin:0;padding-inline-start:22px;display:grid;gap:10px}
 .steps svg{vertical-align:-5px;margin:0 2px}
+.syncbar{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:12px;padding:8px 12px;border-radius:12px;background:var(--panel);font-size:14px;color:var(--mute)}
+.syncbar b{color:var(--ink);letter-spacing:.08em}
+.live{color:#fff;background:#14a06b;border-radius:999px;padding:1px 10px;font-weight:600}
+.by{font-size:12px;color:var(--mute);margin-top:2px}
+.tag{font-style:normal;font-size:11px;font-weight:600;color:#fff;background:#14a06b;border-radius:999px;padding:1px 7px;vertical-align:2px;margin-inline-start:4px}
+.code{font:800 34px/1.1 "Gothic A1",sans-serif;letter-spacing:.18em;text-align:center;padding:10px;border:2px dashed var(--line);border-radius:14px}
 .lab{font:600 14px "IBM Plex Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
 .sec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:34px 0 14px}
 .sec h2{margin:0;font-size:24px;margin-inline-end:auto}
@@ -165,6 +171,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
     <div class="lbl">함께한 친구</div>
     <div class="chips" id="fr"></div>
     <div class="lbl">여행 목록</div>
+    <button class="btn ghost" id="joinBtn" style="width:100%;justify-content:center;margin-bottom:10px">초대 코드로 참여</button>
     <ul class="trips" id="list"></ul>
     <div class="bk"><div class="lbl" style="margin:0 2px">백업 · 가져오기</div>
       <button class="btn ghost" id="bkBtn">전체 백업 내려받기</button>
@@ -184,10 +191,17 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
   </div>
 </dialog>
 <dialog id="ins" aria-label="앱으로 설치"><div class="pvb" id="insBody"></div></dialog>
+<dialog id="jn" aria-label="초대 코드로 참여"><form class="pvb" id="jnForm"><h3 style="margin:0">초대 코드로 참여</h3>
+  <p class="hint" style="margin:0">친구에게 받은 6자리 코드와 내 이름을 넣어 주세요.</p>
+  <input class="field" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="초대 코드 (예: K7PX3M)" aria-label="초대 코드" style="text-transform:uppercase;letter-spacing:.15em;font-weight:700">
+  <input class="field" name="name" required placeholder="내 이름" aria-label="내 이름">
+  <div class="btns" style="justify-content:flex-end"><button type="button" class="btn ghost" id="jnClose">닫기</button><button class="btn" id="jnGo">참여하기</button></div></form></dialog>
 <dialog id="sh" aria-label="공유"><div class="pvb" id="shBody"></div></dialog>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tAct" hidden>되돌리기</button></div>
 <datalist id="fl"></datalist>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js" defer></script>
 <script>
 {
@@ -201,7 +215,7 @@ const DAY=['일','월','화','수','목','금','토'];
 const fmtDay=s=>{if(!s)return'';const d=new Date(s.length<11?s+'T00:00':s);return isNaN(d)?'':`${d.getMonth()+1}월 ${d.getDate()}일 (${DAY[d.getDay()]})`};
 const fmtTime=s=>s&&s.length>10?s.slice(11,16):'';
 const hasXY=o=>!!o&&Number.isFinite(o.lat)&&Number.isFinite(o.lng);
-const safeSrc=s=>typeof s==='string'&&(/^data:image\//.test(s)||/^blob:/.test(s))?s:'';
+const safeSrc=s=>typeof s==='string'&&(/^data:image\//.test(s)||/^blob:/.test(s)||/^https:\/\/[a-z0-9-]+\.supabase\.co\//.test(s))?s:'';
 const km=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dg=(b.lng-a.lng)*r;const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const osm=o=>`https://www.openstreetmap.org/?mlat=${o.lat}&mlon=${o.lng}#map=17/${o.lat}/${o.lng}`;
 const osmDir=(a,b)=>`https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${a.lat}%2C${a.lng}%3B${b.lat}%2C${b.lng}`;
@@ -223,7 +237,7 @@ const SAMPLE={id:'sample',title:'부산 1박 2일',start:'2026-10-03',end:'2026-
  {id:'p4',stop:'s5',lat:35.1590,lng:129.1620,time:'2026-10-04T10:20',cap:'넷이서',src:tile('#8fd3fe','#3b82c4','해운대')}]};
 
 let trips={},selId=null,filterF=null,ro=false,ready=false,pick=null;
-const urls={};const srcOf=p=>p.src||urls[p.id]||'';
+const urls={};const srcOf=p=>p.src||urls[p.id]||(p.path&&signed[p.path])||'';
 try{selId=localStorage.getItem('tripLog.sel')}catch(e){}
 const list=()=>Object.values(trips).sort((a,b)=>(b.start||'').localeCompare(a.start||'')||(b.created||0)-(a.created||0));
 const cur=()=>trips[selId]||(Object.keys(trips).length?null:SAMPLE);
@@ -232,17 +246,150 @@ function toast(msg,act,label){const t=$('#toast');$('#tMsg').textContent=msg;con
 
 /* 저장: IndexedDB (여행 + 사진 원본) */
 let idb=null;
-const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('trip-log',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('trips',{keyPath:'id'});d.createObjectStore('photos')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('trip-log',2);r.onupgradeneeded=()=>{const d=r.result,n=d.objectStoreNames;if(!n.contains('trips'))d.createObjectStore('trips',{keyPath:'id'});if(!n.contains('photos'))d.createObjectStore('photos');if(!n.contains('base'))d.createObjectStore('base',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=(store,mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction(store,mode),rq=fn(t.objectStore(store));t.oncomplete=()=>res(rq&&rq.result);t.onerror=t.onabort=()=>rej(t.error)});
 const dbPut=(st,v,k)=>tx(st,'readwrite',s=>s.put(v,k));
 const dbDel=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
 const dbAll=st=>tx(st,'readonly',s=>s.getAll());
 const dbKeys=st=>tx(st,'readonly',s=>s.getAllKeys());
 const dbGet=(st,k)=>tx(st,'readonly',s=>s.get(k));
-async function save(t){if(t.sample||!idb)return;t.updated=Date.now();
+async function save(t){if(t.sample||!idb)return;t.updated=Date.now();if(t.share)queueSync(t.id);
   try{await dbPut('trips',clean(t));setStatus('저장됨 · 이 기기에 보관 중')}catch(e){setStatus('저장 실패');toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요')}}
 function removeTrip(t){delete trips[t.id];dbDel('trips',t.id).catch(()=>{})}
 const deb={};function later(t,ms=600){clearTimeout(deb[t.id]);deb[t.id]=setTimeout(()=>{delete deb[t.id];save(t)},ms)}
+
+/* 친구와 함께 기록하기 (Supabase)
+   - 기록은 먼저 이 기기에 저장하고, 인터넷이 되면 서버로 올려요(오프라인 OK).
+   - base = 마지막으로 서버와 맞춘 상태. 지금 기록과 base가 다르면 "올릴 기록".
+   - 서버에서 받아올 때, 내가 고친 항목은 내 것을 두고 나머지는 서버 것으로 바꿔요. */
+const CFG=window.TRIP_CONFIG||{};
+const SB=CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase?supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'tripLog.auth'}}):null;
+let meId=null;const base={},signed={},syncSt={};
+const J=o=>JSON.stringify(o);
+const N=v=>v===undefined||v===''?null:v;
+const tripRow=t=>({id:t.id,title:t.title||'',start_date:N(t.start),end_date:N(t.end),friends:t.friends||[]});
+const tripNorm=r=>({id:r.id,title:r.title||'',start_date:N(r.start_date),end_date:N(r.end_date),friends:r.friends||[]});
+const stopRow=(s,i,tid)=>({id:s.id,trip_id:tid,name:s.name||'',time:N(s.time),lat:hasXY(s)?s.lat:null,lng:hasXY(s)?s.lng:null,note:s.note||'',ord:i});
+const stopNorm=r=>({id:r.id,trip_id:r.trip_id,name:r.name||'',time:N(r.time),lat:r.lat??null,lng:r.lat==null?null:r.lng,note:r.note||'',ord:+r.ord||0});
+const fromStop=r=>{const s={id:r.id,name:r.name||'',time:r.time||'',note:r.note||'',by:r.created_by};if(r.lat!=null&&r.lng!=null){s.lat=r.lat;s.lng=r.lng}return s};
+const photoRow=(p,tid)=>({id:p.id,trip_id:tid,stop_id:N(p.stop),lat:hasXY(p)?p.lat:null,lng:hasXY(p)?p.lng:null,time:N(p.time),cap:p.cap||'',path:p.path||null});
+const photoNorm=r=>({id:r.id,trip_id:r.trip_id,stop_id:N(r.stop_id),lat:r.lat??null,lng:r.lat==null?null:r.lng,time:N(r.time),cap:r.cap||'',path:r.path||null});
+const fromPhoto=r=>{const p={id:r.id,stop:r.stop_id||'',time:r.time||'',cap:r.cap||'',path:r.path,by:r.created_by};if(r.lat!=null&&r.lng!=null){p.lat=r.lat;p.lng=r.lng}return p};
+const emptyBase=()=>({trip:'',stops:{},photos:{}});
+async function sbq(pr){const {data,error}=await pr;if(error)throw error;return data}
+async function ensureAuth(){if(!SB)throw new Error('서버가 아직 연결되지 않았어요');if(meId)return meId;
+  const {data:{session}}=await SB.auth.getSession();if(session){meId=session.user.id;return meId}
+  const {data,error}=await SB.auth.signInAnonymously();if(error)throw error;meId=data.user.id;return meId}
+const myName=()=>{try{return localStorage.getItem('tripLog.me')||''}catch(e){return ''}};
+const setMyName=v=>{try{localStorage.setItem('tripLog.me',v)}catch(e){}};
+async function saveBase(tid){try{await dbPut('base',{id:tid,...base[tid]})}catch(e){}}
+
+/* 올릴 기록 계산 */
+function diff(t){const b=base[t.id]||emptyBase(),d={trip:null,stops:[],photos:[],delS:[],delP:[],upload:[]};
+  const tr=tripRow(t);if(b.trip&&J(tr)!==b.trip)d.trip=tr; // 처음 받기 전에는 여행 정보를 올리지 않아요
+  (t.stops||[]).forEach((s,i)=>{const r=stopRow(s,i,t.id);if(J(r)!==b.stops[s.id])d.stops.push(r)});
+  for(const id in b.stops)if(!(t.stops||[]).some(s=>s.id===id))d.delS.push(id);
+  for(const p of t.photos||[]){if(!p.path){if(!p.src)d.upload.push(p);continue}const r=photoRow(p,t.id);if(J(r)!==b.photos[p.id])d.photos.push(r)}
+  for(const id in b.photos)if(!(t.photos||[]).some(p=>p.id===id))d.delP.push(id);
+  return d}
+const pendingCount=t=>{if(!t.share)return 0;const d=diff(t);return (d.trip?1:0)+d.stops.length+d.photos.length+d.delS.length+d.delP.length+d.upload.length};
+
+async function push(t){const b=base[t.id]||(base[t.id]=emptyBase());let d=diff(t);
+  let k=0;for(const p of d.upload){k++;syncNote(t,`사진 올리는 중 ${k}/${d.upload.length}`);
+    const blob=await dbGet('photos',p.id);if(!blob)continue;const path=`${t.id}/${p.id}.jpg`;
+    const {error}=await SB.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;
+    p.path=path;await dbPut('trips',clean(t))}
+  if(d.upload.length)d=diff(t);
+  if(d.trip){await sbq(SB.from('trips').update({title:d.trip.title,start_date:d.trip.start_date,end_date:d.trip.end_date,friends:d.trip.friends}).eq('id',t.id));b.trip=J(d.trip)}
+  if(d.stops.length){await sbq(SB.from('stops').upsert(d.stops));d.stops.forEach(r=>b.stops[r.id]=J(r))}
+  if(d.photos.length){await sbq(SB.from('photos').upsert(d.photos));d.photos.forEach(r=>b.photos[r.id]=J(r))}
+  if(d.delS.length){await sbq(SB.from('stops').delete().in('id',d.delS));d.delS.forEach(id=>delete b.stops[id])}
+  if(d.delP.length){const paths=d.delP.map(id=>{try{return JSON.parse(b.photos[id]).path}catch(e){return null}}).filter(Boolean);
+    await sbq(SB.from('photos').delete().in('id',d.delP));d.delP.forEach(id=>delete b.photos[id]);
+    if(paths.length)SB.storage.from('photos').remove(paths).catch(()=>{})}
+  await saveBase(t.id)}
+
+/* 서버에서 받아와 합치기 */
+function mergeList(loc,toRow,rows,norm,from,ob,nb){const lm=new Map(loc.map((x,i)=>[x.id,{x,r:J(toRow(x,i))}])),out=[];
+  for(const r of rows){const sr=J(norm(r));nb[r.id]=sr;const l=lm.get(r.id);
+    if(l){out.push(l.r!==ob[r.id]?l.x:from(r));continue}
+    if(ob[r.id]&&sr===ob[r.id])continue;            // 내가 지운 것 (아직 안 올라감)
+    out.push(from(r))}
+  for(const [id,l] of lm)if(!nb[id]&&!(ob[id]&&l.r===ob[id])&&!out.includes(l.x))out.push(l.x); // 새로 만든 것은 두고, 친구가 지운 것은 빼요
+  return out}
+async function pull(t){const tid=t.id;
+  const [tr,st,ph,mb]=await Promise.all([SB.from('trips').select('*').eq('id',tid).maybeSingle(),SB.from('stops').select('*').eq('trip_id',tid),SB.from('photos').select('*').eq('trip_id',tid),SB.from('members').select('user_id,name').eq('trip_id',tid)]);
+  for(const x of [tr,st,ph,mb])if(x.error)throw x.error;
+  if(!tr.data){t.share.lost=true;await dbPut('trips',clean(t));return}
+  const ob=base[tid]||emptyBase(),nb=emptyBase();
+  const sn=tripNorm(tr.data);nb.trip=J(sn);
+  if(J(tripRow(t))===ob.trip||!ob.trip){t.title=sn.title;t.start=sn.start_date||'';t.end=sn.end_date||'';t.friends=[...sn.friends]}
+  t.share.code=tr.data.code;
+  const li=new Map((t.stops||[]).map((s,i)=>[s.id,i])),pend=new Set((t.stops||[]).filter((s,i)=>J(stopRow(s,i,tid))!==ob.stops[s.id]).map(s=>s.id)),sr=new Map(st.data.map(r=>[r.id,+r.ord||0]));
+  const stops=mergeList(t.stops||[],(s,i)=>stopRow(s,i,tid),st.data,stopNorm,fromStop,ob.stops,nb.stops);
+  const key=s=>pend.has(s.id)||!sr.has(s.id)?(li.get(s.id)??1e9):sr.get(s.id);
+  stops.sort((a,b)=>key(a)-key(b)||String(a.time).localeCompare(String(b.time))||a.id.localeCompare(b.id));
+  t.stops=stops;
+  t.photos=mergeList(t.photos||[],p=>photoRow(p,tid),ph.data,photoNorm,fromPhoto,ob.photos,nb.photos);
+  t.members=Object.fromEntries(mb.data.map(m=>[m.user_id,m.name||'친구']));
+  base[tid]=nb;t.share.synced=Date.now();
+  await dbPut('trips',clean(t));await saveBase(tid);
+  fetchPhotos(t)}
+
+/* 친구 사진: 임시 주소로 보여 주고, 뒤에서 이 기기에도 저장(오프라인용) */
+async function fetchPhotos(t){const need=(t.photos||[]).filter(p=>p.path&&!urls[p.id]&&!p.src);if(!need.length)return;
+  const miss=need.filter(p=>!signed[p.path]);
+  if(miss.length){try{const {data}=await SB.storage.from('photos').createSignedUrls(miss.map(p=>p.path),3600);(data||[]).forEach(x=>{if(x.signedUrl)signed[x.path]=x.signedUrl});if(selId===t.id)render()}catch(e){}}
+  for(const p of need){if(urls[p.id])continue;try{const {data,error}=await SB.storage.from('photos').download(p.path);if(error||!data)continue;
+    await dbPut('photos',data,p.id);urls[p.id]=URL.createObjectURL(data)}catch(e){}}}
+
+/* 동기화 순서: 올리기 → 받기 (여행마다 한 번에 하나씩) */
+const running={},again={};
+async function sync(tid){const t=trips[tid];if(!SB||!t||!t.share||t.share.lost)return;
+  if(running[tid]){again[tid]=1;return}running[tid]=1;
+  try{if(!navigator.onLine)throw Object.assign(new Error('offline'),{offline:1});
+    syncNote(t,'맞추는 중…');await ensureAuth();await push(t);await pull(trips[tid]||t);syncNote(t,'')}
+  catch(e){syncNote(t,'',e)}
+  finally{running[tid]=0;if(selId===tid&&!editing())render();else renderSide();if(again[tid]){again[tid]=0;setTimeout(()=>sync(tid),300)}}}
+const sq={};function queueSync(tid,ms=1200){clearTimeout(sq[tid]);sq[tid]=setTimeout(()=>sync(tid),ms)}
+const editing=()=>{const a=document.activeElement;return a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file'};
+function syncNote(t,busy,err){syncSt[t.id]={busy,err:err?(err.offline||!navigator.onLine?'offline':(err.message||String(err))):null};
+  const el=document.getElementById('syncNote');if(el&&selId===t.id)el.textContent=syncText(t)}
+function syncText(t){if(!t.share)return '';if(t.share.lost)return '이 여행에서 나갔거나 여행이 삭제됐어요. 이 기기의 기록은 그대로 있어요.';
+  const s=syncSt[t.id]||{},n=pendingCount(t);
+  if(s.busy)return s.busy;
+  if(s.err==='offline')return n?`인터넷이 연결되면 기록 ${n}개를 올려요`:'오프라인 · 이 기기에 저장 중';
+  if(s.err)return `올리지 못했어요 (${s.err}). 잠시 후 다시 시도해요`;
+  return n?`올릴 기록 ${n}개`:'모두 올라갔어요'+(t.share.synced?` · ${fmtTime(localStr(new Date(t.share.synced)))} 확인`:'')}
+
+/* 실시간: 친구가 바꾸면 바로 받아오기 */
+let chan=null,chanTid=null;
+function watch(){const t=cur();const tid=t&&t.share&&!t.share.lost&&SB?t.id:null;if(tid===chanTid)return;
+  if(chan){SB.removeChannel(chan);chan=null}chanTid=tid;if(!tid)return;
+  ensureAuth().then(()=>{if(chanTid!==tid)return;chan=SB.channel('trip-'+tid);
+    for(const tb of ['stops','photos','members'])chan.on('postgres_changes',{event:'*',schema:'public',table:tb,filter:'trip_id=eq.'+tid},()=>queueSync(tid,600));
+    chan.on('postgres_changes',{event:'UPDATE',schema:'public',table:'trips',filter:'id=eq.'+tid},()=>queueSync(tid,600));
+    chan.subscribe()}).catch(()=>{})}
+setInterval(()=>{const t=cur();if(t&&t.share&&document.visibilityState==='visible'&&navigator.onLine)sync(t.id)},20000);
+addEventListener('online',()=>{for(const t of Object.values(trips))if(t.share)sync(t.id)});
+document.addEventListener('visibilitychange',()=>{const t=cur();if(document.visibilityState==='visible'&&t&&t.share)sync(t.id)});
+
+/* 함께 기록 시작 · 참여 · 나가기 */
+async function startShare(t,name){await ensureAuth();
+  await sbq(SB.from('trips').insert(tripRow(t)));
+  await sbq(SB.from('members').update({name}).eq('trip_id',t.id).eq('user_id',meId));
+  if(name&&!(t.friends||[]).includes(name))(t.friends=t.friends||[]).push(name);
+  t.share={code:null};base[t.id]=emptyBase();base[t.id].trip=J(tripRow({...t,friends:t.friends.filter(f=>f!==name)}));
+  await dbPut('trips',clean(t));await sync(t.id)}
+async function joinTrip(code,name){await ensureAuth();
+  const tid=await sbq(SB.rpc('join_trip',{p_code:code,p_name:name}));
+  let t=trips[tid];if(!t){t={id:tid,title:'',start:'',end:'',friends:[],stops:[],photos:[],created:Date.now()};trips[tid]=t}
+  t.share={code:code.toUpperCase()};if(!base[tid])base[tid]=emptyBase();
+  await dbPut('trips',clean(t));await sync(tid);select(tid);return t}
+async function leaveTrip(t){try{await ensureAuth();await sbq(SB.from('members').delete().eq('trip_id',t.id).eq('user_id',meId))}catch(e){}
+  delete t.share;delete t.members;delete base[t.id];dbDel('base',t.id).catch(()=>{});await save(t)}
+const inviteLink=t=>APP+'#join-'+t.share.code;
+const nameOf=(t,uid)=>t.members&&uid?t.members[uid]||'':'';
 
 /* 렌더링 */
 function allFriends(){const m={};for(const t of Object.values(trips))for(const f of t.friends||[])m[f]=(m[f]||0)+1;return Object.entries(m).sort((a,b)=>b[1]-a[1])}
@@ -252,7 +399,7 @@ function renderSide(){
   $('#fr').innerHTML=fr.length?fr.map(([f,n])=>`<button class="chip${filterF===f?' on':''}" data-f="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join(''):'<div class="empty">여행에 친구를 추가하면 여기 모여요.</div>';
   const kw=$('#q').value.trim().toLowerCase();
   const items=list().filter(t=>(!filterF||(t.friends||[]).includes(filterF))&&(!kw||[t.title,...(t.friends||[]),...(t.stops||[]).map(s=>s.name)].join(' ').toLowerCase().includes(kw)));
-  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 여행')}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
+  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 여행')}${t.share?' <em class="tag">함께</em>':''}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
    :`<li class="empty">${Object.keys(trips).length?'조건에 맞는 여행이 없어요.':ready?'아직 기록한 여행이 없어요.':'불러오는 중…'}</li>`;
   let b='';try{b=localStorage.getItem('tripLog.backup')||''}catch(e){}
   $('#lastBk').textContent=b?'마지막 백업: '+fmtDay(b)+' '+fmtTime(b):'아직 백업한 적이 없어요.';
@@ -276,6 +423,7 @@ function renderBody(){
   <input class="ttl" id="tTitle" value="${esc(t.title)}" placeholder="여행 이름" aria-label="여행 이름"${dis}>
   <div class="meta"><label>출발 <input type="date" id="tStart" value="${esc(t.start)}"${dis}></label><label>도착 <input type="date" id="tEnd" value="${esc(t.end)}"${dis}></label>
    <span class="btns" style="margin-inline-start:auto"><button class="btn" id="shareBtn">공유</button>${ro?'':'<button class="btn ghost" id="delTrip">여행 삭제</button>'}</span></div>
+  ${t.share?`<div class="syncbar"><span class="live">함께 기록 중</span><span>초대 코드 <b>${esc(t.share.code||'…')}</b></span><span>${Object.keys(t.members||{}).length}명 참여</span><span id="syncNote">${esc(syncText(t))}</span><button class="ic" id="syncNow">지금 맞추기</button></div>`:''}
   <div class="friends" aria-label="함께 간 친구">${(t.friends||[]).map((f,i)=>`<span class="chip">${esc(f)}${ro?'':`<button class="x" data-rmf="${i}" aria-label="${esc(f)} 빼기">×</button>`}</span>`).join('')}
    ${ro?'':'<input id="addF" list="fl" placeholder="+ 함께 간 친구" aria-label="친구 이름 추가">'}</div>
   <div class="stats"><span><b>${(t.friends||[]).length}</b>명과 함께</span><span><b>${st.length}</b>곳 방문</span><span><b>${ps.length}</b>장 사진</span>${geo.length>1?`<span>직선 거리 <b>${dist<10?dist.toFixed(1):Math.round(dist)}</b>km</span>`:''}</div>
@@ -286,7 +434,7 @@ function renderBody(){
    <div class="rail"><div class="dot">${i+1}</div></div>
    <div class="body"><input class="nm" data-k="name" value="${esc(s.name)}" aria-label="장소 이름"${dis}>
     <textarea class="memo" data-k="note" rows="1" placeholder="메모 (무엇을 했는지)" aria-label="메모"${dis}>${esc(s.note)}</textarea>
-    <div class="row"><input type="datetime-local" data-k="time" value="${esc(s.time)}" aria-label="도착 시간"${dis}>
+    ${nameOf(t,s.by)?`<div class="by">${esc(nameOf(t,s.by))} 님이 추가</div>`:''}<div class="row"><input type="datetime-local" data-k="time" value="${esc(s.time)}" aria-label="도착 시간"${dis}>
      <input class="co" data-k="xy" value="${hasXY(s)?esc(s.lat+', '+s.lng):''}" placeholder="위도, 경도" aria-label="좌표"${dis}>
      ${ro?'':`<button class="ic" data-pick aria-label="지도에서 위치 지정">지도에서 찍기</button>`}
      ${hasXY(s)?`<a href="${osm(s)}" target="_blank" rel="noopener">OSM에서 열기</a>`:''}${hasXY(s)&&hasXY(st[i+1])?`<a href="${osmDir(s,st[i+1])}" target="_blank" rel="noopener">다음 장소까지 길</a>`:''}
@@ -302,7 +450,7 @@ function renderBody(){
    <input class="field w" name="note" placeholder="메모 (선택)" aria-label="메모">
    <div class="w btns"><button class="btn">추가</button>${st.length>1?'<button type="button" class="btn ghost" id="sortT">시간순 정렬</button>':''}
    <span class="hint">장소 이름을 쓰고 검색하면 OpenStreetMap에서 좌표를 찾아 줘요. 위치 정보가 있는 사진을 올리면 장소를 자동으로 만들 수도 있어요.</span></div></form>`}`;
-  drawMap();
+  drawMap();watch();
 }
 function render(){renderSide();renderMain()}
 function soon(){setTimeout(render,0)}
@@ -413,7 +561,7 @@ async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(
   for(const t of d.trips){if(!t||typeof t.id!=='string'||!/^[\w-]{1,64}$/.test(t.id))continue;
     const old=trips[t.id];if(old&&(old.updated||0)>(t.updated||0)){skip++;continue}
     t.friends=Array.isArray(t.friends)?t.friends.map(String):[];t.stops=Array.isArray(t.stops)?t.stops:[];t.photos=Array.isArray(t.photos)?t.photos:[];
-    delete t.sample;trips[t.id]=t;await dbPut('trips',clean(t));n++}
+    delete t.sample;delete t.share;delete t.members;trips[t.id]=t;await dbPut('trips',clean(t));n++}
   if(d.trips.length===1&&trips[d.trips[0].id])selId=d.trips[0].id;
   render();toast(`여행 ${n}개를 가져왔어요${skip?` (더 최신 기록이 있는 ${skip}개는 건너뜀)`:''}`)}
 function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[];
@@ -432,7 +580,16 @@ function summary(t){const st=t.stops||[],geo=st.filter(hasXY);let d=0;for(let i=
 async function copy(text,field){try{await navigator.clipboard.writeText(text);toast('복사했어요')}catch(e){if(field){field.focus();field.select()}toast('자동 복사가 막혀 있어요. 선택된 내용을 직접 복사해 주세요')}}
 const APP=location.origin+location.pathname;
 function openShare(){const t=cur();if(!t)return;
-  $('#shBody').innerHTML=`<section class="shs"><h3>친구에게 여행 보내기</h3>${t.sample?'<p class="hint">예시 여행은 보낼 수 없어요. 내 여행을 만들면 쓸 수 있어요.</p>':`
+  $('#shBody').innerHTML=`<section class="shs"><h3>친구와 함께 기록하기</h3>${t.sample?'<p class="hint">예시 여행은 함께 기록할 수 없어요. 내 여행을 만들면 쓸 수 있어요.</p>':!SB?'<p class="hint">아직 서버가 연결되지 않았어요. 앱 관리자가 README의 "친구와 함께 기록하기 설정"을 마쳐야 쓸 수 있어요.</p>':t.share?`
+   <p class="hint">친구에게 초대 링크를 보내거나 코드를 알려 주세요. 참여한 친구 모두가 장소와 사진을 추가·수정할 수 있고, 바로 서로에게 보여요.</p>
+   <div class="code">${esc(t.share.code||'…')}</div>
+   <div class="btns"><button class="btn" id="shInv">초대 링크 보내기</button><button class="btn ghost" id="shInvCopy">초대 링크 복사</button></div>
+   <p class="hint">참여한 사람: ${esc(Object.values(t.members||{}).join(', ')||'불러오는 중…')}</p>
+   <div class="btns"><button class="btn ghost" id="shLeave">이 여행에서 나가기</button></div>`:`
+   <p class="hint">이 여행을 서버에 올리고 초대 코드를 만들어요. 친구들이 각자 휴대폰에서 장소와 사진을 함께 올릴 수 있어요. 인터넷이 끊겨도 기록하고, 연결되면 올라가요.</p>
+   <input class="field" id="shName" placeholder="내 이름 (친구들에게 보여요)" value="${esc(myName())}" aria-label="내 이름">
+   <div class="btns"><button class="btn" id="shStart">함께 기록 시작</button></div>`}</section>
+   <section class="shs"><h3>친구에게 여행 보내기</h3>${t.sample?'<p class="hint">예시 여행은 보낼 수 없어요. 내 여행을 만들면 쓸 수 있어요.</p>':`
    <p class="hint">사진까지 담긴 여행 파일을 만들어 카카오톡 등으로 보내요. 친구는 아래 앱 주소를 열고 왼쪽 아래 <b>파일 가져오기</b>로 열면 똑같이 볼 수 있어요.</p>
    <div class="btns"><button class="btn" id="shSend">여행 파일 보내기</button><button class="btn ghost" id="shCopyA">앱 주소 복사</button></div>`}</section>
    <section class="shs"><h3>여행 요약 글</h3><textarea id="shText" readonly aria-label="여행 요약">${esc(summary(t))}</textarea>
@@ -448,6 +605,11 @@ $('#sh').addEventListener('click',e=>{const t=cur(),id=e.target.id;
   if(id==='shShareT')return navigator.share({title:t.title||'여행 기록',text:summary(t)}).catch(()=>{});
   if(id==='shCopyA')return copy(APP);
   if(id==='shSend')return sendTrip(t);
+  if(id==='shStart'){const n=$('#shName').value.trim();if(!n)return toast('내 이름을 적어 주세요');setMyName(n);e.target.disabled=true;e.target.textContent='올리는 중…';
+    startShare(t,n).then(()=>{render();openShare();toast('함께 기록을 시작했어요. 초대 링크를 보내 보세요')}).catch(err=>{toast('시작하지 못했어요: '+(err.message||err));openShare()});return}
+  if(id==='shInv'){const text=`[${t.title||'여행'}] 같이 기록해요! 초대 코드: ${t.share.code}`;if(navigator.share)return navigator.share({title:t.title||'여행 기록',text,url:inviteLink(t)}).catch(()=>{});return copy(text+'\n'+inviteLink(t))}
+  if(id==='shInvCopy')return copy(`[${t.title||'여행'}] 같이 기록해요! 초대 코드: ${t.share.code}\n${inviteLink(t)}`);
+  if(id==='shLeave'){if(!e.target._arm){e.target._arm=1;e.target.textContent='정말 나갈까요? (이 기기 기록은 남아요)';return}leaveTrip(t).then(()=>{render();openShare();toast('함께 기록에서 나왔어요')});return}
   if(id==='shGeo')return download(`route-${t.start||today()}-${t.id}.geojson`,JSON.stringify(geojson(t)),'application/geo+json')});
 
 /* 이벤트 */
@@ -456,6 +618,16 @@ function select(id){selId=id;pick=null;try{localStorage.setItem('tripLog.sel',id
 $('#newTrip').onclick=newTrip;
 $('#q').oninput=renderSide;
 $('#bkBtn').onclick=backupAll;
+function openJoin(code){if(!SB)return toast('아직 서버가 연결되지 않았어요');const f=$('#jnForm');if(code)f.code.value=code;if(!f.name.value)f.name.value=myName();if(!$('#jn').open)$('#jn').showModal();(code?f.name:f.code).focus()}
+$('#joinBtn').onclick=()=>openJoin('');
+$('#jnClose').onclick=()=>$('#jn').close();
+$('#jnForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,code=f.code.value.trim().toUpperCase(),name=f.name.value.trim();if(!code||!name)return;
+  setMyName(name);const b=$('#jnGo');b.disabled=true;b.textContent='참여하는 중…';
+  try{await joinTrip(code,name);$('#jn').close();if(location.hash.startsWith('#join-'))history.replaceState(null,'',location.pathname);toast('여행에 참여했어요!')}
+  catch(err){toast(/invalid code/.test(err.message||'')?'초대 코드가 맞지 않아요':!navigator.onLine?'인터넷에 연결된 뒤 다시 해 주세요':'참여하지 못했어요: '+(err.message||err))}
+  finally{b.disabled=false;b.textContent='참여하기'}});
+function checkJoinHash(){const m=location.hash.match(/^#join-([A-Za-z0-9]{4,12})$/);if(m)openJoin(m[1].toUpperCase())}
+addEventListener('hashchange',checkJoinHash);
 $('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
 $('aside').addEventListener('click',e=>{const f=e.target.closest('[data-f]');if(f){filterF=filterF===f.dataset.f?null:f.dataset.f;renderSide()}
   const b=e.target.closest('[data-id]');if(b)select(b.dataset.id)});
@@ -465,6 +637,7 @@ m.addEventListener('click',e=>{const t=cur();const el=e.target;
   if(el.closest('[data-act=new]'))return newTrip();
   const pp=el.closest('[data-p]');if(pp)return openPhoto(pp.dataset.p);
   if(el.id==='shareBtn')return openShare();
+  if(el.id==='syncNow'){sync(t.id);return}
   if(el.id==='pickCancel')return setPick(null);
   if(ro)return;
   if(el.id==='pickAdd')return setPick('add');
@@ -474,7 +647,9 @@ m.addEventListener('click',e=>{const t=cur();const el=e.target;
   if(el.dataset.rmf!=null){t.friends.splice(+el.dataset.rmf,1);save(t);render();return}
   if(el.id==='sortT'){t.stops.sort((a,b)=>(a.time||'9').localeCompare(b.time||'9'));save(t);render();return}
   if(el.id==='delTrip'){if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='여행 삭제'},4000);return}
-    const cp=t;removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 여행'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
+    const cp=t;if(t.share){const tid=t.id;ensureAuth().then(()=>sbq(SB.from('members').delete().eq('trip_id',tid).eq('user_id',meId))).catch(()=>{});delete base[tid];dbDel('base',tid).catch(()=>{});
+      removeTrip(t);selId=list()[0]?.id||null;render();return toast('이 기기에서 지우고 함께 기록에서 나왔어요. 친구들의 기록은 그대로예요.')}
+    removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 여행'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
   const li=el.closest('[data-s]');if(!li)return;const i=t.stops.findIndex(s=>s.id===li.dataset.s);
   if(el.hasAttribute('data-pick'))return setPick(li.dataset.s);
   if(el.dataset.mv){const j=i+ +el.dataset.mv;[t.stops[i],t.stops[j]]=[t.stops[j],t.stops[i]];save(t);render()}
@@ -506,12 +681,15 @@ render();
 (async()=>{
   try{idb=await openDB();
     for(const t of await dbAll('trips'))trips[t.id]=t;
+    for(const b of await dbAll('base').catch(()=>[])){const {id,...rest}=b;base[id]=rest}
     const keys=await dbKeys('photos'),used=new Set(Object.values(trips).flatMap(t=>(t.photos||[]).map(p=>p.id)));
     for(const k of keys){if(!used.has(k)){dbDel('photos',k).catch(()=>{});continue}const b=await dbGet('photos',k);if(b)urls[k]=URL.createObjectURL(b)}
     setStatus('이 기기에 보관 중 · 가끔 백업해 두세요');
     navigator.storage?.persist?.().catch(()=>{});
   }catch(e){setStatus('이 브라우저에서는 저장할 수 없어요 (사생활 보호 모드인지 확인)')}
   ready=true;$('#newTrip').disabled=false;if(!trips[selId])selId=list()[0]?.id||null;render();
+  for(const t of Object.values(trips))if(t.share)sync(t.id);
+  checkJoinHash();
 })();
 /* 홈 화면 앱 설치 안내 */
 const UA=navigator.userAgent;
