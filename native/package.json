@@ -2,7 +2,7 @@
   "name": "trip-log-native",
   "private": true,
   "version": "1.0.0",
-  "description": "여행 기록장 안드로이드 앱 (Capacitor)",
+  "description": "데이트 기록장 안드로이드 앱 (Capacitor)",
   "scripts": {
     "copy-web": "node copy-web.mjs",
     "sync": "node copy-web.mjs && npx cap sync android",

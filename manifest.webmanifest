@@ -1,12 +1,12 @@
 {
-  "name": "여행 기록장",
-  "short_name": "여행기록",
-  "description": "친구와 함께한 여행의 동행, 이동 경로, 사진 찍은 곳을 기록해요.",
+  "name": "데이트 기록장",
+  "short_name": "데이트기록",
+  "description": "우리가 함께한 데이트의 장소, 걸은 길, 사진 찍은 곳을 기록해요.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#2346d8",
+  "theme_color": "#e0457b",
   "lang": "ko",
   "icons": [
     {

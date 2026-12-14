@@ -1,6 +1,6 @@
 {
   "appId": "io.github.co2makercyber.triplog",
-  "appName": "여행 기록장",
+  "appName": "데이트 기록장",
   "webDir": "www",
   "android": {
     "useLegacyBridge": true

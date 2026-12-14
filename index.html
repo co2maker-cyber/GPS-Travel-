@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="여행기록">
+<meta name="apple-mobile-web-app-title" content="데이트기록">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<title>여행 기록장</title>
-<meta name="description" content="친구와 함께한 여행의 동행, 이동 경로, 사진 찍은 곳을 OpenStreetMap 지도 위에 기록하는 앱">
-<meta name="theme-color" content="#2346d8">
+<title>데이트 기록장</title>
+<meta name="description" content="우리가 함께한 데이트의 장소, 걸은 길, 사진 찍은 곳을 지도 위에 기록하는 앱">
+<meta name="theme-color" content="#e0457b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -18,15 +18,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 친근하고 정돈된 여행 수첩 — 들뜬 기억을 차분하게 정리한다.
-   IDEA: 지하철 노선도 + 기차표. 여행 하나가 노선 하나, 장소가 역, 사진이 빨간 핀.
-   PICTURE: OpenStreetMap 지도 위에 코발트 노선과 번호 역, 사진 썸네일 핀.
-   COLOUR and TYPE: 흰 바탕, 코발트 #2346d8 주색, 하늘빛 #eaf0ff 보조, 코랄 #ff5b3a 사진 핀. Gothic A1 제목 + IBM Plex Sans KR 본문.
-   LAYOUT: 코발트 상단 띠 → 왼쪽 여행 목록 / 오른쪽 여행 상세(제목·친구·노선도·시간표). 900px 아래로는 세로로 쌓기. */
+/* VOICE: 다정하고 담백한 커플 다이어리 — 함께한 하루를 예쁘게 남긴다.
+   IDEA: 데이트 하나가 하루의 길 하나, 장소가 점, 사진이 핀, GPS 경로가 보라색 발자취.
+   COLOUR and TYPE: 흰 바탕, 장미색 #e0457b 주색, 연분홍 #fff0f5 보조, 보라 #7c4dff GPS 경로. Gothic A1 제목 + IBM Plex Sans KR 본문.
+   LAYOUT: 장미색 상단 띠 → 왼쪽 데이트 목록 / 오른쪽 데이트 상세(제목·함께한 사람·지도·시간표). 900px 아래로는 세로로 쌓기. */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0b1024);--ink:light-dark(#141a2e,#e9edfb);--mute:light-dark(#5d6683,#9aa5c8);
---line:light-dark(#dfe4f2,#263056);--panel:light-dark(#eaf0ff,#121a38);--card:light-dark(#ffffff,#10173a);
---co:light-dark(#2346d8,#7f9dff);--coD:light-dark(#1a37b0,#a9bcff);--band:light-dark(#2346d8,#16245e);
+--bg:light-dark(#ffffff,#170b11);--ink:light-dark(#2a1520,#fbe9f0);--mute:light-dark(#86606f,#c8a0b0);
+--line:light-dark(#f2dde5,#4a2636);--panel:light-dark(#fff0f5,#2a1320);--card:light-dark(#ffffff,#1f0f17);
+--co:light-dark(#e0457b,#ff8fb3);--coD:light-dark(#b8325f,#ffc2d6);--band:light-dark(#e0457b,#5c1a33);
 --pin:#ff5b3a;--soft:light-dark(#f4f6fc,#161f44)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -41,7 +40,7 @@ header h1 svg{flex:none}
 #status{font-size:13px;opacity:.85;margin-inline-start:auto}
 .btn{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--co);background:var(--co);color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--co)}
-header .btn{background:#fff;color:#2346d8;border-color:#fff}
+header .btn{background:#fff;color:#e0457b;border-color:#fff}
 .btn:disabled{opacity:.45;cursor:default}
 .wrap{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1320px;margin:0 auto}
 aside{border-inline-end:1px solid var(--line);padding:20px 16px;min-height:calc(100vh - 72px)}
@@ -88,7 +87,7 @@ button.chip.on{border-color:var(--co);color:var(--co)}
 @media (prefers-reduced-motion:reduce){.recdot{animation:none}}
 .pick{position:absolute;z-index:600;inset-inline:12px;top:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;justify-content:space-between;font-weight:600}
 .pick[hidden]{display:none}
-.mk{width:30px;height:30px;border-radius:50%;background:#fff;border:5px solid #2346d8;display:grid;place-items:center;font:700 12px "IBM Plex Sans KR",sans-serif;color:#141a2e;box-shadow:0 2px 6px rgba(0,0,40,.3)}
+.mk{width:30px;height:30px;border-radius:50%;background:#fff;border:5px solid #e0457b;display:grid;place-items:center;font:700 12px "IBM Plex Sans KR",sans-serif;color:#2a1520;box-shadow:0 2px 6px rgba(0,0,40,.3)}
 .mk b{line-height:1}
 .pmk img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:3px solid #ff5b3a;background:#fff;box-shadow:0 2px 6px rgba(0,0,40,.35);display:block}
 .mtip{font:600 13px "IBM Plex Sans KR",sans-serif;border:0;border-radius:8px;padding:2px 8px;box-shadow:0 1px 4px rgba(0,0,40,.25)}
@@ -168,17 +167,17 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
 </head>
 <body>
 <header>
-  <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 24 C10 24 9 8 15 8 S20 22 25 6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="5" cy="24" r="3.5" fill="#2346d8" stroke="#fff" stroke-width="2.5"/><circle cx="25" cy="6" r="3.5" fill="#ff5b3a" stroke="#fff" stroke-width="2"/></svg>여행 기록장</h1>
+  <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 25 C10 25 9 12 15 12 S19 21 22 14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 5"/><circle cx="5" cy="25" r="3" fill="#fff"/><path d="M22.5 13 C17 9 17.5 4.2 20.6 4.2 C21.8 4.2 22.5 5 22.5 5.8 C22.5 5 23.2 4.2 24.4 4.2 C27.5 4.2 28 9 22.5 13Z" fill="#fff"/></svg>데이트 기록장</h1>
   <span id="status">불러오는 중…</span>
-  <button class="btn" id="newTrip" disabled>+ 새 여행</button>
+  <button class="btn" id="newTrip" disabled>+ 새 데이트</button>
 </header>
 <div class="inst" id="inst" hidden><p id="instMsg"></p><span class="btns"><button class="btn" id="instGo">설치 방법</button><button class="btn ghost" id="instX">닫기</button></span></div>
 <div class="wrap">
   <aside>
-    <input class="field" id="q" type="search" placeholder="여행·장소·친구 검색" aria-label="검색">
-    <div class="lbl">함께한 친구</div>
+    <input class="field" id="q" type="search" placeholder="데이트·장소·메모 검색" aria-label="검색">
+    <div class="lbl">함께한 사람</div>
     <div class="chips" id="fr"></div>
-    <div class="lbl">여행 목록</div>
+    <div class="lbl">데이트 목록</div>
     <button class="btn ghost" id="linkBtn" style="width:100%;justify-content:center;margin-bottom:8px">다른 기기와 연결</button>
     <button class="btn ghost" id="joinBtn" style="width:100%;justify-content:center;margin-bottom:10px">초대 코드로 참여</button>
     <ul class="trips" id="list"></ul>
@@ -194,7 +193,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
 <dialog id="pv">
   <img id="pvImg" alt="">
   <div class="pvb">
-    <input class="field" id="pvCap" placeholder="사진 설명 (예: 다 같이 단체 사진)">
+    <input class="field" id="pvCap" placeholder="사진 설명 (예: 둘이 찍은 첫 사진)">
     <div class="row"><label>장소 <select id="pvStop" class="field" style="min-height:40px;width:auto"></select></label><span id="pvInfo"></span><a id="pvMap" target="_blank" rel="noopener">OSM에서 열기</a></div>
     <div class="row" style="justify-content:space-between"><button class="btn ghost" id="pvDel">사진 삭제</button><button class="btn" id="pvClose">닫기</button></div>
   </div>
@@ -202,7 +201,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
 <dialog id="ins" aria-label="앱으로 설치"><div class="pvb" id="insBody"></div></dialog>
 <dialog id="lk" aria-label="다른 기기와 연결"><div class="pvb" id="lkBody"></div></dialog>
 <dialog id="jn" aria-label="초대 코드로 참여"><form class="pvb" id="jnForm"><h3 style="margin:0">초대 코드로 참여</h3>
-  <p class="hint" style="margin:0">친구에게 받은 6자리 코드와 내 이름을 넣어 주세요.</p>
+  <p class="hint" style="margin:0">연인에게 받은 6자리 코드와 내 이름을 넣어 주세요.</p>
   <input class="field" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="초대 코드 (예: K7PX3M)" aria-label="초대 코드" style="text-transform:uppercase;letter-spacing:.15em;font-weight:700">
   <input class="field" name="name" required placeholder="내 이름" aria-label="내 이름">
   <div class="btns" style="justify-content:flex-end"><button type="button" class="btn ghost" id="jnClose">닫기</button><button class="btn" id="jnGo">참여하기</button></div></form></dialog>
@@ -245,7 +244,7 @@ const cur=()=>trips[selId]||null;
 function setStatus(t){$('#status').textContent=t}
 function toast(msg,act,label){const t=$('#toast');$('#tMsg').textContent=msg;const b=$('#tAct');b.hidden=!act;b.textContent=label||'되돌리기';b.onclick=()=>{act&&act();t.classList.remove('show')};t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),act?6000:2800)}
 
-/* 저장: IndexedDB (여행 + 사진 원본) */
+/* 저장: IndexedDB (데이트 + 사진 원본) */
 let idb=null;
 const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('trip-log',2);r.onupgradeneeded=()=>{const d=r.result,n=d.objectStoreNames;if(!n.contains('trips'))d.createObjectStore('trips',{keyPath:'id'});if(!n.contains('photos'))d.createObjectStore('photos');if(!n.contains('base'))d.createObjectStore('base',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=(store,mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction(store,mode),rq=fn(t.objectStore(store));t.oncomplete=()=>res(rq&&rq.result);t.onerror=t.onabort=()=>rej(t.error)});
@@ -259,7 +258,7 @@ async function save(t){if(t.sample||!idb)return;t.updated=Date.now();if(t.share)
 function removeTrip(t){delete trips[t.id];dbDel('trips',t.id).catch(()=>{})}
 const deb={};function later(t,ms=600){clearTimeout(deb[t.id]);deb[t.id]=setTimeout(()=>{delete deb[t.id];save(t)},ms)}
 
-/* 친구와 함께 기록하기 (Supabase)
+/* 함께 기록하기 (Supabase)
    - 기록은 먼저 이 기기에 저장하고, 인터넷이 되면 서버로 올려요(오프라인 OK).
    - base = 마지막으로 서버와 맞춘 상태. 지금 기록과 base가 다르면 "올릴 기록".
    - 서버에서 받아올 때, 내가 고친 항목은 내 것을 두고 나머지는 서버 것으로 바꿔요. */
@@ -288,7 +287,7 @@ async function saveBase(tid){try{await dbPut('base',{id:tid,...base[tid]})}catch
 
 /* 올릴 기록 계산 */
 function diff(t){const b=base[t.id]||emptyBase(),d={trip:null,stops:[],photos:[],delS:[],delP:[],upload:[]};
-  const tr=tripRow(t);if(b.trip&&J(tr)!==b.trip)d.trip=tr; // 처음 받기 전에는 여행 정보를 올리지 않아요
+  const tr=tripRow(t);if(b.trip&&J(tr)!==b.trip)d.trip=tr; // 처음 받기 전에는 데이트 정보를 올리지 않아요
   (t.stops||[]).forEach((s,i)=>{const r=stopRow(s,i,t.id);if(J(r)!==b.stops[s.id])d.stops.push(r)});
   for(const id in b.stops)if(!(t.stops||[]).some(s=>s.id===id))d.delS.push(id);
   for(const p of t.photos||[]){if(!p.path){if(!p.src)d.upload.push(p);continue}const r=photoRow(p,t.id);if(J(r)!==b.photos[p.id])d.photos.push(r)}
@@ -339,7 +338,7 @@ async function pull(t){const tid=t.id;
   stops.sort((a,b)=>key(a)-key(b)||String(a.time).localeCompare(String(b.time))||a.id.localeCompare(b.id));
   t.stops=stops;
   t.photos=mergeList(t.photos||[],p=>photoRow(p,tid),ph.data,photoNorm,fromPhoto,ob.photos,nb.photos);
-  t.members=Object.fromEntries(mb.data.map(m=>[m.user_id,m.name||'친구']));
+  t.members=Object.fromEntries(mb.data.map(m=>[m.user_id,m.name||'연인']));
   t.others=Object.fromEntries(tk.data.filter(r=>r.user_id!==meId&&Array.isArray(r.data)&&r.data.length).map(r=>[r.user_id,r.data]));
   nb.track=ob.track??'[]';base[tid]=nb;t.share.synced=Date.now();
   await dbPut('trips',clean(t));await saveBase(tid);
@@ -352,7 +351,7 @@ async function fetchPhotos(t){const need=(t.photos||[]).filter(p=>p.path&&!urls[
   for(const p of need){if(urls[p.id])continue;try{const {data,error}=await SB.storage.from('photos').download(p.path);if(error||!data)continue;
     await dbPut('photos',data,p.id);urls[p.id]=URL.createObjectURL(data)}catch(e){}}}
 
-/* 동기화 순서: 올리기 → 받기 (여행마다 한 번에 하나씩) */
+/* 동기화 순서: 올리기 → 받기 (데이트마다 한 번에 하나씩) */
 const running={},again={};
 async function sync(tid){const t=trips[tid];if(!SB||!t||!t.share||t.share.lost)return;
   if(running[tid]){again[tid]=1;return}running[tid]=1;
@@ -364,7 +363,7 @@ const sq={};function queueSync(tid,ms=1200){clearTimeout(sq[tid]);sq[tid]=setTim
 const editing=()=>{const a=document.activeElement;return a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file'};
 function syncNote(t,busy,err){syncSt[t.id]={busy,err:err?(err.offline||!navigator.onLine?'offline':(err.message||String(err))):null};
   const el=document.getElementById('syncNote');if(el&&selId===t.id)el.textContent=syncText(t)}
-function syncText(t){if(!t.share)return '';if(t.share.lost)return '이 여행에서 나갔거나 여행이 삭제됐어요. 이 기기의 기록은 그대로 있어요.';
+function syncText(t){if(!t.share)return '';if(t.share.lost)return '이 데이트에서 나갔거나 데이트가 삭제됐어요. 이 기기의 기록은 그대로 있어요.';
   const s=syncSt[t.id]||{},n=pendingCount(t);
   if(s.busy)return s.busy;
   if(s.err==='offline')return n?`인터넷이 연결되면 기록 ${n}개를 올려요`:'오프라인 · 이 기기에 저장 중';
@@ -397,7 +396,7 @@ async function joinTrip(code,name){await ensureAuth();
   await dbPut('trips',clean(t));await sync(tid);select(tid);return t}
 async function leaveTrip(t){try{await ensureAuth();await sbq(SB.rpc('drop_trip',{p_trip:t.id}))}catch(e){}
   delete t.share;delete t.members;delete base[t.id];dbDel('base',t.id).catch(()=>{});await save(t)}
-/* 내 기기 연결: 같은 연결 코드를 넣은 기기들(휴대폰 앱·웹)은 모든 여행을 자동으로 맞춰요 */
+/* 내 기기 연결: 같은 연결 코드를 넣은 기기들(휴대폰 앱·웹)은 모든 데이트를 자동으로 맞춰요 */
 const linkCode=()=>{try{return localStorage.getItem('tripLog.link')||''}catch(e){return ''}};
 const setLink=v=>{try{v?localStorage.setItem('tripLog.link',v):localStorage.removeItem('tripLog.link')}catch(e){}};
 const sharing={};let linkBusy=false;
@@ -408,7 +407,7 @@ async function linkSync(){if(!SB||!linkCode()||linkBusy||!navigator.onLine)retur
     for(const r of ids||[]){const tid=typeof r==='string'?r:r.sync_link;if(!tid||trips[tid])continue;
       const t={id:tid,title:'',start:'',end:'',friends:[],stops:[],photos:[],created:Date.now(),share:{code:null}};trips[tid]=t;base[tid]=emptyBase();
       await dbPut('trips',clean(t));added++;await sync(tid)}
-    if(added){if(!trips[selId])selId=list()[0]?.id||null;render();toast(`연결된 기기에서 여행 ${added}개를 받았어요`)}}
+    if(added){if(!trips[selId])selId=list()[0]?.id||null;render();toast(`연결된 기기에서 데이트 ${added}개를 받았어요`)}}
   catch(e){}finally{linkBusy=false}}
 const lq={};function linkSoon(ms=1500){clearTimeout(lq.h);lq.h=setTimeout(linkSync,ms)}
 setInterval(()=>{if(document.visibilityState==='visible')linkSync()},60000);
@@ -417,12 +416,12 @@ addEventListener('online',()=>linkSync());
 const srvErr=e=>{const m=e&&e.message||String(e);return /anonymous_provider_disabled|Anonymous sign-ins are disabled/i.test(m)?'서버에서 익명 로그인이 꺼져 있어요 (Supabase 설정 필요)':/schema cache|does not exist|PGRST20/i.test(m)?'서버 표가 아직 없어요 (schema.sql 실행 필요)':!navigator.onLine?'인터넷에 연결된 뒤 다시 해 주세요':m};
 function openLink(){if(!SB)return toast('아직 서버가 연결되지 않았어요');const c=linkCode();
   $('#lkBody').innerHTML=c?`<h3 style="margin:0">다른 기기와 연결됨</h3>
-    <p class="hint" style="margin:0">다른 기기(휴대폰 앱이나 웹)에서 <b>다른 기기와 연결</b>을 누르고 아래 코드를 넣으면 같은 여행 기록이 보여요.</p>
+    <p class="hint" style="margin:0">다른 기기(휴대폰 앱이나 웹)에서 <b>다른 기기와 연결</b>을 누르고 아래 코드를 넣으면 같은 데이트 기록이 보여요.</p>
     <div class="lkcode">${esc(c)}</div>
     <div class="btns"><button class="btn" id="lkCopy">코드 복사</button><button class="btn ghost" id="lkNow">지금 맞추기</button><button class="btn ghost" id="lkLeave">연결 끊기</button></div>
     <div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="lkClose">닫기</button></div>`
   :`<h3 style="margin:0">다른 기기와 연결</h3>
-    <p class="hint" style="margin:0">휴대폰 앱과 웹처럼 <b>내 기기끼리</b> 모든 여행(장소·사진·GPS 경로)을 자동으로 맞춰요.</p>
+    <p class="hint" style="margin:0">휴대폰 앱과 웹처럼 <b>내 기기끼리</b> 모든 데이트(장소·사진·GPS 경로)을 자동으로 맞춰요.</p>
     <section class="shs"><b>처음 연결하는 기기라면</b><div class="btns"><button class="btn" id="lkMake">연결 코드 만들기</button></div></section>
     <section class="shs"><b>이미 코드가 있다면</b><form id="lkForm" class="btns"><input class="field" name="code" required maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="연결 코드 8자리" aria-label="연결 코드" style="text-transform:uppercase;letter-spacing:.12em;font-weight:700;flex:1;min-width:0"><button class="btn" id="lkGo">연결</button></form></section>
     <div class="btns" style="justify-content:flex-end"><button class="btn ghost" id="lkClose">닫기</button></div>`;
@@ -438,7 +437,7 @@ $('#lk').addEventListener('click',e=>{const id=e.target.id;
   if(id==='lkLeave'){if(!e.target._arm){e.target._arm=1;e.target.textContent='정말 끊을까요?';return}
     return linkDo(async()=>{await sbq(SB.rpc('leave_link'));setLink('');toast('연결을 끊었어요. 이 기기의 기록은 그대로예요')},e.target,'끊는 중…')}});
 $('#lk').addEventListener('submit',e=>{e.preventDefault();const code=e.target.code.value.trim().toUpperCase();if(!code)return;
-  linkDo(async()=>{setLink(await sbq(SB.rpc('join_link',{p_code:code})));toast('연결했어요! 여행 기록을 맞추는 중이에요')},$('#lkGo'),'연결 중…',true)});
+  linkDo(async()=>{setLink(await sbq(SB.rpc('join_link',{p_code:code})));toast('연결했어요! 데이트 기록을 맞추는 중이에요')},$('#lkGo'),'연결 중…',true)});
 const inviteLink=t=>APP+'#join-'+t.share.code;
 const nameOf=(t,uid)=>t.members&&uid?t.members[uid]||'':'';
 
@@ -447,11 +446,11 @@ function allFriends(){const m={};for(const t of Object.values(trips))for(const f
 function renderSide(){
   const fr=allFriends();
   $('#fl').innerHTML=fr.map(([f])=>`<option value="${esc(f)}">`).join('');
-  $('#fr').innerHTML=fr.length?fr.map(([f,n])=>`<button class="chip${filterF===f?' on':''}" data-f="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join(''):'<div class="empty">여행에 친구를 추가하면 여기 모여요.</div>';
+  $('#fr').innerHTML=fr.length?fr.map(([f,n])=>`<button class="chip${filterF===f?' on':''}" data-f="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join(''):'<div class="empty">데이트에 함께한 사람을 추가하면 여기 모여요.</div>';
   const kw=$('#q').value.trim().toLowerCase();
   const items=list().filter(t=>(!filterF||(t.friends||[]).includes(filterF))&&(!kw||[t.title,...(t.friends||[]),...(t.stops||[]).map(s=>s.name)].join(' ').toLowerCase().includes(kw)));
-  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 여행')}${t.share?' <em class="tag">함께</em>':''}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
-   :`<li class="empty">${Object.keys(trips).length?'조건에 맞는 여행이 없어요.':ready?'아직 기록한 여행이 없어요.':'불러오는 중…'}</li>`;
+  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 데이트')}${t.share?' <em class="tag">함께</em>':''}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
+   :`<li class="empty">${Object.keys(trips).length?'조건에 맞는 데이트가 없어요.':ready?'아직 기록한 데이트가 없어요.':'불러오는 중…'}</li>`;
   let b='';try{b=localStorage.getItem('tripLog.backup')||''}catch(e){}
   $('#lastBk').textContent=b?'마지막 백업: '+fmtDay(b)+' '+fmtTime(b):'아직 백업한 적이 없어요.';
 }
@@ -466,22 +465,22 @@ function renderMain(){
 function renderBody(){
   const t=cur();ro=!!(t&&t.sample);const m=$('#main');
   if(!t){if(mapBox.parentNode)mapBox.remove();watch();
-    m.innerHTML=Object.keys(trips).length?'<p class="empty">왼쪽에서 여행을 고르세요.</p>':`<div class="welcome"><h2>첫 여행을 만들어 볼까요?</h2>
-    <p class="hint">여행을 만들고 <b>● GPS 경로 기록</b>을 켜면 사진이 없어도 다닌 길이 지도에 그려져요. 장소와 사진도 함께 남길 수 있어요.</p>
-    <div class="btns"><button class="btn" data-act="new">+ 새 여행 만들기</button>${SB?'<button class="btn ghost" data-act="link">다른 기기와 연결</button>':''}</div>
+    m.innerHTML=Object.keys(trips).length?'<p class="empty">왼쪽에서 데이트를 고르세요.</p>':`<div class="welcome"><h2>우리의 첫 데이트를 기록해 볼까요?</h2>
+    <p class="hint">데이트를 만들고 <b>● GPS 경로 기록</b>을 켜면 사진이 없어도 다닌 길이 지도에 그려져요. 장소와 사진도 함께 남길 수 있어요.</p>
+    <div class="btns"><button class="btn" data-act="new">+ 데이트 기록하기</button>${SB?'<button class="btn ghost" data-act="link">다른 기기와 연결</button>':''}</div>
     ${SB?'<p class="hint">휴대폰 앱과 웹을 함께 쓰려면 <b>다른 기기와 연결</b>을 눌러 연결 코드를 넣어 주세요. 기록이 자동으로 양쪽에 맞춰져요.</p>':''}</div>`;return}
   const st=t.stops||[],ps=t.photos||[],geo=st.filter(hasXY);
   let dist=0;for(let i=1;i<geo.length;i++)dist+=km(geo[i-1],geo[i]);
   const dis=ro?' disabled':'';
   if(mapBox.parentNode)mapBox.remove();
-  m.innerHTML=`${ro?`<div class="note"><span>예시 여행이에요. 저장되지 않으니 마음껏 둘러보세요.</span><button class="btn" data-act="new">내 첫 여행 만들기</button></div>`:''}
-  <input class="ttl" id="tTitle" value="${esc(t.title)}" placeholder="여행 이름" aria-label="여행 이름"${dis}>
-  <div class="meta"><label>출발 <input type="date" id="tStart" value="${esc(t.start)}"${dis}></label><label>도착 <input type="date" id="tEnd" value="${esc(t.end)}"${dis}></label>
-   <span class="btns" style="margin-inline-start:auto"><button class="btn" id="shareBtn">공유</button>${ro?'':'<button class="btn ghost" id="delTrip">여행 삭제</button>'}</span></div>
+  m.innerHTML=`${ro?`<div class="note"><span>예시 데이트예요. 저장되지 않으니 마음껏 둘러보세요.</span><button class="btn" data-act="new">내 첫 데이트 만들기</button></div>`:''}
+  <input class="ttl" id="tTitle" value="${esc(t.title)}" placeholder="데이트 이름 (예: 성수동 카페 투어)" aria-label="데이트 이름"${dis}>
+  <div class="meta"><label>날짜 <input type="date" id="tStart" value="${esc(t.start)}"${dis}></label><label>~ <input type="date" id="tEnd" value="${esc(t.end)}"${dis}></label>
+   <span class="btns" style="margin-inline-start:auto"><button class="btn" id="shareBtn">공유</button>${ro?'':'<button class="btn ghost" id="delTrip">데이트 삭제</button>'}</span></div>
   ${t.share?`<div class="syncbar"><span class="live">함께 기록 중</span><span>초대 코드 <b>${esc(t.share.code||'…')}</b></span><span>${Object.keys(t.members||{}).length}명 참여</span><span id="syncNote">${esc(syncText(t))}</span><button class="ic" id="syncNow">지금 맞추기</button></div>`:''}
-  <div class="friends" aria-label="함께 간 친구">${(t.friends||[]).map((f,i)=>`<span class="chip">${esc(f)}${ro?'':`<button class="x" data-rmf="${i}" aria-label="${esc(f)} 빼기">×</button>`}</span>`).join('')}
-   ${ro?'':'<input id="addF" list="fl" placeholder="+ 함께 간 친구" aria-label="친구 이름 추가">'}</div>
-  <div class="stats"><span><b>${(t.friends||[]).length}</b>명과 함께</span><span><b>${st.length}</b>곳 방문</span><span><b>${ps.length}</b>장 사진</span>${geo.length>1?`<span>직선 거리 <b>${dist<10?dist.toFixed(1):Math.round(dist)}</b>km</span>`:''}${trkKm(t)>0?`<span>GPS 경로 <b>${fmtKm(trkKm(t))}</b>km</span>`:''}</div>
+  <div class="friends" aria-label="함께한 사람">${(t.friends||[]).map((f,i)=>`<span class="chip">${esc(f)}${ro?'':`<button class="x" data-rmf="${i}" aria-label="${esc(f)} 빼기">×</button>`}</span>`).join('')}
+   ${ro?'':'<input id="addF" list="fl" placeholder="+ 함께한 사람" aria-label="함께한 사람 이름 추가">'}</div>
+  <div class="stats">${(t.friends||[]).length?`<span><b>${t.friends.length}</b>명과 함께</span>`:''}<span><b>${st.length}</b>곳 방문</span><span><b>${ps.length}</b>장 사진</span>${geo.length>1?`<span>직선 거리 <b>${dist<10?dist.toFixed(1):Math.round(dist)}</b>km</span>`:''}${trkKm(t)>0?`<span>GPS 경로 <b>${fmtKm(trkKm(t))}</b>km</span>`:''}</div>
   ${ro?'':`<div class="recbar" id="recBar">${recHTML(t)}</div>`}
   <div class="fig${pick?' picking':''}" id="fig"><div class="pick" ${pick?'':'hidden'}><span>지도를 눌러 ${pick==='add'?'새 장소':'이 장소'}의 위치를 고르세요</span><button class="btn" id="pickCancel">취소</button></div><span class="mode" id="mode"></span></div>
   <div class="sec"><h2>이동 경로와 사진</h2>${ro?'':`<div class="up"><select id="upTo" aria-label="사진 넣을 장소">${stopOpts(t,'',true)}</select><label class="btn"><input type="file" id="file" accept="image/*" multiple hidden>사진 추가</label><span id="prog"></span></div>`}</div>
@@ -498,7 +497,7 @@ function renderBody(){
     ${sp.length?thumbs(sp):''}</div></li>`}).join('')}</ol>
   ${(()=>{const un=ps.filter(p=>!st.some(s=>s.id===p.stop));return un.length?`<h3 style="margin:10px 0 0">장소 미지정 사진 ${un.length}장</h3>${thumbs(un)}`:''})()}
   ${ro?'':`<form class="add" id="addStop"><h3 class="w">장소 추가</h3>
-   <div class="w srch"><input class="field" name="name" required placeholder="장소 이름 (예: 성산일출봉)" aria-label="장소 이름"><button type="button" class="btn ghost" id="findBtn">검색</button></div>
+   <div class="w srch"><input class="field" name="name" required placeholder="장소 이름 (예: 서울숲)" aria-label="장소 이름"><button type="button" class="btn ghost" id="findBtn">검색</button></div>
    <ul class="w sres" id="sres" hidden></ul>
    <input class="field" name="time" type="datetime-local" aria-label="도착 시간">
    <input class="field" name="xy" placeholder="위도, 경도" aria-label="좌표">
@@ -525,8 +524,8 @@ function drawMap(){const fig=$('#fig');if(!fig)return;const t=cur();
   fig.prepend(mapBox);ensureMap();mapBox.style.position='absolute';map.invalidateSize();layer.clearLayers();temp=null;
   const st=t.stops||[],ps=t.photos||[],geo=st.filter(hasXY),gp=ps.filter(hasXY),ll=geo.map(s=>[s.lat,s.lng]);
   const tk=trkLL(t),tp=tk.flat();trkCase=trkLine=meDot=null;
-  if(tk.length){trkCase=L.polyline(tk,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(layer);trkLine=L.polyline(tk,{color:'#ff5b3a',weight:5,interactive:false}).addTo(layer)}
-  if(ll.length>1){if(tk.length)L.polyline(ll,{color:'#2346d8',weight:3,opacity:.7,dashArray:'6 8',interactive:false}).addTo(layer);else{L.polyline(ll,{color:'#fff',weight:12,opacity:.95,interactive:false}).addTo(layer);L.polyline(ll,{color:'#2346d8',weight:6,interactive:false}).addTo(layer)}}
+  if(tk.length){trkCase=L.polyline(tk,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(layer);trkLine=L.polyline(tk,{color:'#7c4dff',weight:5,interactive:false}).addTo(layer)}
+  if(ll.length>1){if(tk.length)L.polyline(ll,{color:'#e0457b',weight:3,opacity:.7,dashArray:'6 8',interactive:false}).addTo(layer);else{L.polyline(ll,{color:'#fff',weight:12,opacity:.95,interactive:false}).addTo(layer);L.polyline(ll,{color:'#e0457b',weight:6,interactive:false}).addTo(layer)}}
   if(rec&&rec.tid===t.id&&rec.pos)meDot=L.circleMarker(rec.pos,{radius:8,color:'#fff',weight:3,fillColor:'#2a7bff',fillOpacity:1,interactive:false}).addTo(layer);
   gp.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pmk',html:`<img src="${esc(safeSrc(srcOf(p)))}" alt="">`,iconSize:[40,40],iconAnchor:[20,20]}),title:p.cap||'사진',zIndexOffset:-200}).addTo(layer).on('click',()=>openPhoto(p.id)));
   st.forEach((s,i)=>{if(!hasXY(s))return;const mk=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'mk',html:`<b>${i+1}</b>`,iconSize:[30,30],iconAnchor:[15,15]}),title:s.name}).addTo(layer);
@@ -564,7 +563,7 @@ const segKm=gs=>{let d=0;for(const g of gs||[])for(let i=1;i<g.length;i++)d+=km(
 function trkKm(t){return Math.max(segKm(t.track),...Object.values(t.others||{}).map(segKm))} // 여러 기기가 같은 길을 기록해도 거리는 가장 긴 것 하나
 const trkN=t=>(t.track||[]).reduce((n,g)=>n+g.length,0);
 function recHTML(t){if(!t)return'';
-  if(rec&&rec.tid!==t.id){const o=trips[rec.tid];return `<button class="btn recon" id="recBtn">■ 기록 멈추기</button><span><span class="recdot"></span>'${esc(o&&o.title||'이름 없는 여행')}'에서 경로 기록 중</span>`}
+  if(rec&&rec.tid!==t.id){const o=trips[rec.tid];return `<button class="btn recon" id="recBtn">■ 기록 멈추기</button><span><span class="recdot"></span>'${esc(o&&o.title||'이름 없는 데이트')}'에서 경로 기록 중</span>`}
   if(rec)return `<button class="btn recon" id="recBtn">■ 기록 멈추기</button><span><span class="recdot"></span>경로 기록 중 · <b>${fmtKm(trkKm(t))}</b>km${rec.acc?` · 정확도 ±${Math.round(rec.acc)}m`:' · 위치 찾는 중…'}</span><span class="hint">${NATIVE?'화면을 꺼도 계속 기록돼요. 알림창에 기록 중 표시가 떠요.':'화면을 켜 둔 채로 다녀 주세요. 화면이 꺼지면 기록이 멈춰요.'}</span>`;
   const n=trkN(t);
   return `<button class="btn" id="recBtn">● GPS 경로 기록</button>${n?`<span>GPS 경로 <b>${fmtKm(trkKm(t))}</b>km</span><button class="ic" id="trkDel">경로 지우기</button>`:'<span class="hint">사진 없이도 내가 움직인 길이 지도에 그려져요.</span>'}`}
@@ -575,7 +574,7 @@ function startRec(t,resumed){if(!navigator.geolocation)return toast('이 브라�
   t.track=(t.track||[]).filter(g=>g.length);t.track.push([]);
   rec={tid:t.id,wid:null,lock:null,pos:null,acc:0};
   if(BG){const r=rec;NOTI&&NOTI.requestPermissions().catch(()=>{});
-    BG.addWatcher({backgroundTitle:'여행 기록장',backgroundMessage:'이동 경로를 기록하고 있어요',requestPermissions:true,stale:false,distanceFilter:5},(loc,err)=>{
+    BG.addWatcher({backgroundTitle:'데이트 기록장',backgroundMessage:'우리가 걷는 길을 기록하고 있어요',requestPermissions:true,stale:false,distanceFilter:5},(loc,err)=>{
       if(err){if(err.code==='NOT_AUTHORIZED'){toast('위치 권한이 필요해요. 설정에서 위치를 "앱 사용 중에만 허용"으로 바꿔 주세요',()=>BG.openSettings(),'설정 열기');stopRec(true)}return}
       if(loc&&rec===r)onPos({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy},timestamp:loc.time})}).then(id=>{if(rec===r)r.wid=id;else BG.removeWatcher({id})})}
   else rec.wid=navigator.geolocation.watchPosition(onPos,err=>{if(err.code===1){toast('위치 권한이 꺼져 있어요. 설정에서 이 앱(브라우저)의 위치 접근을 허용해 주세요');stopRec(true)}},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
@@ -598,7 +597,7 @@ function onPos(p){if(!rec)return;const t=trips[rec.tid];if(!t)return stopRec(tru
       if(d<Math.max(8,acc*.6))ok=false;            // 거의 안 움직임
       else if(dt>0&&d/dt>120)ok=false}             // 순간이동(시속 430km 이상) = 튀는 값
     if(ok){g.push(pt);later(t,4000);
-      if(show){const tk=trkLL(t);if(trkLine){trkLine.setLatLngs(tk);trkCase.setLatLngs(tk)}else if(tk.length){trkCase=L.polyline(tk,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(layer);trkLine=L.polyline(tk,{color:'#ff5b3a',weight:5,interactive:false}).addTo(layer);meDot&&meDot.bringToFront()}}}}
+      if(show){const tk=trkLL(t);if(trkLine){trkLine.setLatLngs(tk);trkCase.setLatLngs(tk)}else if(tk.length){trkCase=L.polyline(tk,{color:'#fff',weight:10,opacity:.9,interactive:false}).addTo(layer);trkLine=L.polyline(tk,{color:'#7c4dff',weight:5,interactive:false}).addTo(layer);meDot&&meDot.bringToFront()}}}}
   updRec()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lockOn()});
 function hereNow(){if(!navigator.geolocation)return toast('이 브라우저는 위치를 지원하지 않아요');toast('현재 위치를 찾는 중…');
@@ -658,14 +657,14 @@ async function saveFile(name,text,title){const file=new File([text],name,{type:'
       toast('파일이 준비됐어요',()=>go().then(markBk).catch(()=>download(name,text,'application/json')),'저장하기');return false}}
   download(name,text,'application/json');return true}
 let bkPending=false;function markBk(){if(!bkPending)return;bkPending=false;try{localStorage.setItem('tripLog.backup',localStr(new Date()))}catch(e){}renderSide()}
-async function backupAll(){const arr=list();if(!arr.length)return toast('백업할 여행이 아직 없어요');toast('백업 파일을 만드는 중…');
-  bkPending=true;if(await saveFile(`trip-log-backup-${today()}.json`,await pack(arr),'여행 기록장 백업'))markBk()}
-async function sendTrip(t){toast('여행 파일을 만드는 중…');const text=await pack([t]),name=`trip-${t.start||today()}-${t.id}.json`,file=new File([text],name,{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){const go=()=>navigator.share({files:[file],title:t.title||'여행 기록'});
-    try{await go();return}catch(e){if(e.name==='AbortError')return;toast('여행 파일이 준비됐어요',()=>go().catch(()=>download(name,text,'application/json')),'보내기');return}}
+async function backupAll(){const arr=list();if(!arr.length)return toast('백업할 데이트가 아직 없어요');toast('백업 파일을 만드는 중…');
+  bkPending=true;if(await saveFile(`date-log-backup-${today()}.json`,await pack(arr),'데이트 기록장 백업'))markBk()}
+async function sendTrip(t){toast('데이트 파일을 만드는 중…');const text=await pack([t]),name=`date-${t.start||today()}-${t.id}.json`,file=new File([text],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){const go=()=>navigator.share({files:[file],title:t.title||'데이트 기록'});
+    try{await go();return}catch(e){if(e.name==='AbortError')return;toast('데이트 파일이 준비됐어요',()=>go().catch(()=>download(name,text,'application/json')),'보내기');return}}
   download(name,text,'application/json')}
 async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('파일을 읽지 못했어요')}
-  if(!d||d.app!=='trip-log'||!Array.isArray(d.trips))return toast('여행 기록장에서 내보낸 파일이 아니에요');
+  if(!d||d.app!=='trip-log'||!Array.isArray(d.trips))return toast('데이트 기록장에서 내보낸 파일이 아니에요');
   let n=0,skip=0;
   for(const [id,du] of Object.entries(d.photos||{})){if(typeof du!=='string'||!/^data:image\/(jpeg|png|webp|gif);/.test(du)||!/^[\w-]{1,64}$/.test(id))continue;
     const b=await (await fetch(du)).blob();await dbPut('photos',b,id);if(urls[id])URL.revokeObjectURL(urls[id]);urls[id]=URL.createObjectURL(b)}
@@ -675,16 +674,16 @@ async function importFile(file){let d;try{d=JSON.parse(await file.text())}catch(
     t.track=Array.isArray(t.track)?t.track.filter(Array.isArray).map(g=>g.filter(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])).map(q=>[+q[0],+q[1],+q[2]||0])).filter(g=>g.length):[];
     delete t.sample;delete t.share;delete t.members;delete t.others;trips[t.id]=t;await dbPut('trips',clean(t));n++}
   if(d.trips.length===1&&trips[d.trips[0].id])selId=d.trips[0].id;
-  render();toast(`여행 ${n}개를 가져왔어요${skip?` (더 최신 기록이 있는 ${skip}개는 건너뜀)`:''}`)}
+  render();toast(`데이트 ${n}개를 가져왔어요${skip?` (더 최신 기록이 있는 ${skip}개는 건너뜀)`:''}`)}
 function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[],tk=(t.track||[]).filter(g=>g.length>1);
-  if(tk.length)F.push({type:'Feature',properties:{name:'GPS 이동 경로',stroke:'#ff5b3a'},geometry:{type:'MultiLineString',coordinates:tk.map(g=>g.map(q=>[q[1],q[0]]))}});
-  if(st.length>1)F.push({type:'Feature',properties:{name:t.title||'여행 경로'},geometry:{type:'LineString',coordinates:st.map(s=>[s.lng,s.lat])}});
+  if(tk.length)F.push({type:'Feature',properties:{name:'GPS 이동 경로',stroke:'#7c4dff'},geometry:{type:'MultiLineString',coordinates:tk.map(g=>g.map(q=>[q[1],q[0]]))}});
+  if(st.length>1)F.push({type:'Feature',properties:{name:t.title||'데이트 경로'},geometry:{type:'LineString',coordinates:st.map(s=>[s.lng,s.lat])}});
   (t.stops||[]).forEach((s,i)=>{if(hasXY(s))F.push({type:'Feature',properties:{name:`${i+1}. ${s.name}`,description:[fmtDay(s.time)+' '+fmtTime(s.time),s.note].filter(x=>x&&x.trim()).join('\n')},geometry:{type:'Point',coordinates:[s.lng,s.lat]}})});
   (t.photos||[]).forEach(p=>{if(hasXY(p))F.push({type:'Feature',properties:{name:'사진'+(p.cap?': '+p.cap:''),description:p.time?fmtDay(p.time)+' '+fmtTime(p.time):''},geometry:{type:'Point',coordinates:[p.lng,p.lat]}})});
   return {type:'FeatureCollection',features:F}}
 function summary(t){const st=t.stops||[],geo=st.filter(hasXY);let d=0;for(let i=1;i<geo.length;i++)d+=km(geo[i-1],geo[i]);
-  const L=[`[${t.title||'이름 없는 여행'}] ${fmtDay(t.start)}${t.end&&t.end!==t.start?' – '+fmtDay(t.end):''}`];
-  if((t.friends||[]).length)L.push('함께 간 친구: '+t.friends.join(', '));
+  const L=[`[${t.title||'이름 없는 데이트'}] ${fmtDay(t.start)}${t.end&&t.end!==t.start?' – '+fmtDay(t.end):''}`];
+  if((t.friends||[]).length)L.push('함께한 사람: '+t.friends.join(', '));
   L.push('');let day='';
   st.forEach((s,i)=>{const dd=fmtDay(s.time);if(dd&&dd!==day){day=dd;L.push('· '+dd)}const ph=(t.photos||[]).filter(p=>p.stop===s.id).length;
     L.push(`${i+1}. ${fmtTime(s.time)?fmtTime(s.time)+' ':''}${s.name}${s.note?' — '+s.note:''}${ph?` (사진 ${ph}장)`:''}`)});
@@ -693,19 +692,19 @@ function summary(t){const st=t.stops||[],geo=st.filter(hasXY);let d=0;for(let i=
 async function copy(text,field){try{await navigator.clipboard.writeText(text);toast('복사했어요')}catch(e){if(field){field.focus();field.select()}toast('자동 복사가 막혀 있어요. 선택된 내용을 직접 복사해 주세요')}}
 const APP=location.origin+location.pathname;
 function openShare(){const t=cur();if(!t)return;
-  $('#shBody').innerHTML=`<section class="shs"><h3>친구와 함께 기록하기</h3>${t.sample?'<p class="hint">예시 여행은 함께 기록할 수 없어요. 내 여행을 만들면 쓸 수 있어요.</p>':!SB?'<p class="hint">아직 서버가 연결되지 않았어요. 앱 관리자가 README의 "친구와 함께 기록하기 설정"을 마쳐야 쓸 수 있어요.</p>':t.share?`
-   <p class="hint">친구에게 초대 링크를 보내거나 코드를 알려 주세요. 참여한 친구 모두가 장소와 사진을 추가·수정할 수 있고, 바로 서로에게 보여요.</p>
+  $('#shBody').innerHTML=`<section class="shs"><h3>연인과 함께 기록하기</h3>${t.sample?'<p class="hint">예시 데이트는 함께 기록할 수 없어요. 내 데이트를 만들면 쓸 수 있어요.</p>':!SB?'<p class="hint">아직 서버가 연결되지 않았어요. 앱 관리자가 README의 "함께 기록하기 설정"을 마쳐야 쓸 수 있어요.</p>':t.share?`
+   <p class="hint">연인에게 초대 링크를 보내거나 코드를 알려 주세요. 참여한 사람 모두가 장소와 사진을 추가·수정할 수 있고, 바로 서로에게 보여요.</p>
    <div class="code">${esc(t.share.code||'…')}</div>
    <div class="btns"><button class="btn" id="shInv">초대 링크 보내기</button><button class="btn ghost" id="shInvCopy">초대 링크 복사</button></div>
    <p class="hint">참여한 사람: ${esc(Object.values(t.members||{}).join(', ')||'불러오는 중…')}</p>
-   <div class="btns"><button class="btn ghost" id="shLeave">이 여행에서 나가기</button></div>`:`
-   <p class="hint">이 여행을 서버에 올리고 초대 코드를 만들어요. 친구들이 각자 휴대폰에서 장소와 사진을 함께 올릴 수 있어요. 인터넷이 끊겨도 기록하고, 연결되면 올라가요.</p>
-   <input class="field" id="shName" placeholder="내 이름 (친구들에게 보여요)" value="${esc(myName())}" aria-label="내 이름">
+   <div class="btns"><button class="btn ghost" id="shLeave">이 데이트에서 나가기</button></div>`:`
+   <p class="hint">이 데이트를 서버에 올리고 초대 코드를 만들어요. 연인과 각자 휴대폰에서 장소와 사진을 함께 올릴 수 있어요. 인터넷이 끊겨도 기록하고, 연결되면 올라가요.</p>
+   <input class="field" id="shName" placeholder="내 이름 (상대방에게 보여요)" value="${esc(myName())}" aria-label="내 이름">
    <div class="btns"><button class="btn" id="shStart">함께 기록 시작</button></div>`}</section>
-   <section class="shs"><h3>친구에게 여행 보내기</h3>${t.sample?'<p class="hint">예시 여행은 보낼 수 없어요. 내 여행을 만들면 쓸 수 있어요.</p>':`
-   <p class="hint">사진까지 담긴 여행 파일을 만들어 카카오톡 등으로 보내요. 친구는 아래 앱 주소를 열고 왼쪽 아래 <b>파일 가져오기</b>로 열면 똑같이 볼 수 있어요.</p>
-   <div class="btns"><button class="btn" id="shSend">여행 파일 보내기</button><button class="btn ghost" id="shCopyA">앱 주소 복사</button></div>`}</section>
-   <section class="shs"><h3>여행 요약 글</h3><textarea id="shText" readonly aria-label="여행 요약">${esc(summary(t))}</textarea>
+   <section class="shs"><h3>데이트 기록 보내기</h3>${t.sample?'<p class="hint">예시 데이트는 보낼 수 없어요. 내 데이트를 만들면 쓸 수 있어요.</p>':`
+   <p class="hint">사진까지 담긴 데이트 파일을 만들어 카카오톡 등으로 보내요. 받는 사람은 아래 앱 주소를 열고 왼쪽 아래 <b>파일 가져오기</b>로 열면 똑같이 볼 수 있어요.</p>
+   <div class="btns"><button class="btn" id="shSend">데이트 파일 보내기</button><button class="btn ghost" id="shCopyA">앱 주소 복사</button></div>`}</section>
+   <section class="shs"><h3>데이트 요약 글</h3><textarea id="shText" readonly aria-label="데이트 요약">${esc(summary(t))}</textarea>
    <div class="btns"><button class="btn" id="shCopyT">요약 복사</button>${navigator.share?'<button class="btn ghost" id="shShareT">다른 앱으로 공유</button>':''}</div></section>
    <section class="shs"><h3>uMap(OpenStreetMap)에서 지도 만들기</h3>${(t.stops||[]).some(hasXY)||trkN(t)>1?`
    <p class="hint">경로 파일(GeoJSON)을 내려받아 uMap의 "데이터 가져오기"에 넣으면, 링크로 공유할 수 있는 OSM 지도가 만들어져요.</p>
@@ -715,15 +714,15 @@ function openShare(){const t=cur();if(!t)return;
 $('#sh').addEventListener('click',e=>{const t=cur(),id=e.target.id;
   if(e.target===$('#sh')||id==='shClose')return $('#sh').close();
   if(id==='shCopyT')return copy($('#shText').value,$('#shText'));
-  if(id==='shShareT')return navigator.share({title:t.title||'여행 기록',text:summary(t)}).catch(()=>{});
+  if(id==='shShareT')return navigator.share({title:t.title||'데이트 기록',text:summary(t)}).catch(()=>{});
   if(id==='shCopyA')return copy(APP);
   if(id==='shSend')return sendTrip(t);
   if(id==='shStart'){const n=$('#shName').value.trim();if(!n)return toast('내 이름을 적어 주세요');setMyName(n);e.target.disabled=true;e.target.textContent='올리는 중…';
     startShare(t,n).then(()=>{render();openShare();toast('함께 기록을 시작했어요. 초대 링크를 보내 보세요')}).catch(err=>{toast('시작하지 못했어요: '+(err.message||err));openShare()});return}
-  if(id==='shInv'){const text=`[${t.title||'여행'}] 같이 기록해요! 초대 코드: ${t.share.code}`;if(navigator.share)return navigator.share({title:t.title||'여행 기록',text,url:inviteLink(t)}).catch(()=>{});return copy(text+'\n'+inviteLink(t))}
-  if(id==='shInvCopy')return copy(`[${t.title||'여행'}] 같이 기록해요! 초대 코드: ${t.share.code}\n${inviteLink(t)}`);
+  if(id==='shInv'){const text=`[${t.title||'데이트'}] 같이 기록해요! 초대 코드: ${t.share.code}`;if(navigator.share)return navigator.share({title:t.title||'데이트 기록',text,url:inviteLink(t)}).catch(()=>{});return copy(text+'\n'+inviteLink(t))}
+  if(id==='shInvCopy')return copy(`[${t.title||'데이트'}] 같이 기록해요! 초대 코드: ${t.share.code}\n${inviteLink(t)}`);
   if(id==='shLeave'){if(!e.target._arm){e.target._arm=1;e.target.textContent='정말 나갈까요? (이 기기 기록은 남아요)';return}leaveTrip(t).then(()=>{render();openShare();toast('함께 기록에서 나왔어요')});return}
-  if(id==='shGeo')return download(`route-${t.start||today()}-${t.id}.geojson`,JSON.stringify(geojson(t)),'application/geo+json')});
+  if(id==='shGeo')return download(`date-route-${t.start||today()}-${t.id}.geojson`,JSON.stringify(geojson(t)),'application/geo+json')});
 
 /* 이벤트 */
 function newTrip(){if(!ready)return toast('아직 불러오는 중이에요');linkSoon(3000);const t={id:uid(),title:'',start:today(),end:today(),friends:[],stops:[],photos:[],created:Date.now()};trips[t.id]=t;select(t.id);save(t);setTimeout(()=>$('#tTitle')?.focus(),0)}
@@ -737,7 +736,7 @@ function linkBtnText(){const b=$('#linkBtn');if(b){b.hidden=!SB;b.textContent=li
 $('#jnClose').onclick=()=>$('#jn').close();
 $('#jnForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,code=f.code.value.trim().toUpperCase(),name=f.name.value.trim();if(!code||!name)return;
   setMyName(name);const b=$('#jnGo');b.disabled=true;b.textContent='참여하는 중…';
-  try{await joinTrip(code,name);$('#jn').close();if(location.hash.startsWith('#join-'))history.replaceState(null,'',location.pathname);toast('여행에 참여했어요!')}
+  try{await joinTrip(code,name);$('#jn').close();if(location.hash.startsWith('#join-'))history.replaceState(null,'',location.pathname);toast('데이트에 참여했어요!')}
   catch(err){toast(/invalid code/.test(err.message||'')?'초대 코드가 맞지 않아요':!navigator.onLine?'인터넷에 연결된 뒤 다시 해 주세요':'참여하지 못했어요: '+(err.message||err))}
   finally{b.disabled=false;b.textContent='참여하기'}});
 function checkJoinHash(){const m=location.hash.match(/^#join-([A-Za-z0-9]{4,12})$/);if(m)openJoin(m[1].toUpperCase())}
@@ -764,10 +763,10 @@ m.addEventListener('click',e=>{const t=cur();const el=e.target;
   const res=el.closest('[data-res]');if(res){const r=$('#sres')._r[+res.dataset.res],f=$('#addStop');const lat=r6(r.lat),lng=r6(r.lon);f.xy.value=`${lat}, ${lng}`;if(!f.name.value.trim()&&r.name)f.name.value=r.name;$('#sres').hidden=true;preview(lat,lng);return}
   if(el.dataset.rmf!=null){t.friends.splice(+el.dataset.rmf,1);save(t);render();return}
   if(el.id==='sortT'){t.stops.sort((a,b)=>(a.time||'9').localeCompare(b.time||'9'));save(t);render();return}
-  if(el.id==='delTrip'){if(el._arm&&rec&&rec.tid===t.id)stopRec(true);if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='여행 삭제'},4000);return}
+  if(el.id==='delTrip'){if(el._arm&&rec&&rec.tid===t.id)stopRec(true);if(!el._arm){el._arm=1;el.textContent='정말 삭제할까요?';setTimeout(()=>{el._arm=0;el.textContent='데이트 삭제'},4000);return}
     const cp=t;if(t.share){const tid=t.id;ensureAuth().then(()=>sbq(SB.rpc('drop_trip',{p_trip:tid}))).catch(()=>{});delete base[tid];dbDel('base',tid).catch(()=>{});
-      removeTrip(t);selId=list()[0]?.id||null;render();return toast(linkCode()?'여행을 지웠어요. 연결된 내 기기에서도 지워져요.':'이 기기에서 지우고 함께 기록에서 나왔어요. 친구들의 기록은 그대로예요.')}
-    removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 여행'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
+      removeTrip(t);selId=list()[0]?.id||null;render();return toast(linkCode()?'데이트를 지웠어요. 연결된 내 기기에서도 지워져요.':'이 기기에서 지우고 함께 기록에서 나왔어요. 상대방의 기록은 그대로예요.')}
+    removeTrip(t);selId=list()[0]?.id||null;render();toast(`'${cp.title||'이름 없는 데이트'}'을 지웠어요`,()=>{trips[cp.id]=cp;save(cp);select(cp.id)});return}
   const li=el.closest('[data-s]');if(!li)return;const i=t.stops.findIndex(s=>s.id===li.dataset.s);
   if(el.hasAttribute('data-pick'))return setPick(li.dataset.s);
   if(el.dataset.mv){const j=i+ +el.dataset.mv;[t.stops[i],t.stops[j]]=[t.stops[j],t.stops[i]];save(t);render()}
@@ -819,13 +818,13 @@ let bip=null;
 const shareIco='<svg width="18" height="22" viewBox="0 0 18 22" aria-label="공유 버튼"><path d="M9 1v13M4.5 5.5 9 1l4.5 4.5M5 9H2.5v11.5h13V9H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const plusIco='<svg width="20" height="20" viewBox="0 0 20 20" aria-label="추가 아이콘"><rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 6v8M6 10h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 function openInstall(){let h='';
-  if(standalone)h='<h3 style="margin:0">이미 앱으로 쓰고 있어요</h3><p class="hint">홈 화면의 여행기록 아이콘으로 열면 돼요.</p>';
+  if(standalone)h='<h3 style="margin:0">이미 앱으로 쓰고 있어요</h3><p class="hint">홈 화면의 데이트기록 아이콘으로 열면 돼요.</p>';
   else if(inApp)h=`<h3 style="margin:0">먼저 ${isIOS?'Safari':'Chrome'}에서 열어 주세요</h3><ol class="steps"><li>카카오톡 같은 앱 안에서는 설치할 수 없어요.</li><li>오른쪽 아래(또는 위)의 <b>⋯</b> 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러요.</li><li>${isIOS?'Safari':'Chrome'}에서 이 화면의 <b>휴대폰에 앱으로 설치</b>를 다시 눌러요.</li></ol>
     <button class="btn ghost" id="insCopy">앱 주소 복사</button>`;
   else if(isIOS)h=`<h3 style="margin:0">아이폰·아이패드에 설치하기</h3><ol class="steps">
     <li>Safari 아래쪽(아이패드는 위쪽)의 공유 버튼 ${shareIco} 을 눌러요.</li>
     <li>목록을 내려 <b>홈 화면에 추가</b> ${plusIco} 를 눌러요. 안 보이면 맨 아래 <b>동작 편집</b>에서 추가할 수 있어요.</li>
-    <li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>여행기록</b> 아이콘이 생겨요.</li></ol>
+    <li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>데이트기록</b> 아이콘이 생겨요.</li></ol>
     <p class="hint">아이폰에서는 Safari와 홈 화면 앱이 기록을 따로 보관해요. Safari에서 이미 기록했다면 <b>전체 백업 내려받기</b>로 파일에 저장한 뒤, 홈 화면 앱에서 <b>파일 가져오기</b>로 옮겨 주세요. 홈 화면 앱으로 쓰면 오래 안 열어도 기록이 지워지지 않아요.</p>`;
   else if(bip)h='<h3 style="margin:0">앱으로 설치하기</h3><p class="hint">아래 버튼을 누르면 바로 설치돼요.</p><button class="btn" id="insNow">지금 설치</button>';
   else h='<h3 style="margin:0">앱으로 설치하기</h3><ol class="steps"><li>Chrome 오른쪽 위 <b>⋮</b> 메뉴를 눌러요.</li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 눌러요.</li></ol>';
