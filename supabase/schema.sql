@@ -314,3 +314,31 @@ grant execute on function public.drop_trip(text) to authenticated;
 do $$ begin
   begin alter publication supabase_realtime add table public.tracks; exception when duplicate_object then null; end;
 end $$;
+
+-- ─────────────────────────────────────────────
+-- 만난 날(D+일): 연결된 내 기기끼리 맞춰요. 더 나중에 바꾼 값이 이겨요(met_at = 바꾼 시각, ms)
+alter table public.links add column if not exists met    text;
+alter table public.links add column if not exists met_at bigint not null default 0;
+
+create or replace function public.link_met() returns table(met text, met_at bigint)
+language sql stable security definer set search_path = public as $$
+  select l.met, l.met_at from public.links l
+  join public.link_members m on m.code = l.code
+  where m.user_id = auth.uid();
+$$;
+
+create or replace function public.set_link_met(p_met text, p_at bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare v text := nullif(trim(coalesce(p_met, '')), '');
+begin
+  if auth.uid() is null then raise exception 'login required'; end if;
+  if v is not null and v !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'invalid date'; end if;
+  update public.links set met = v, met_at = p_at
+   where code = (select code from public.link_members where user_id = auth.uid())
+     and p_at > met_at;
+end $$;
+
+revoke all on function public.link_met()                    from public, anon;
+revoke all on function public.set_link_met(text, bigint)    from public, anon;
+grant execute on function public.link_met()                 to authenticated;
+grant execute on function public.set_link_met(text, bigint) to authenticated;

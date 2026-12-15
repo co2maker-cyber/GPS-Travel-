@@ -409,6 +409,15 @@ async function leaveTrip(t){try{await ensureAuth();await sbq(SB.rpc('drop_trip',
   delete t.share;delete t.members;delete base[t.id];dbDel('base',t.id).catch(()=>{});await save(t)}
 /* 만난 지 D+일 (만난 날 = 1일) */
 const metDay=()=>{try{return localStorage.getItem('tripLog.met')||''}catch(e){return ''}};
+const metAt=()=>{try{return +localStorage.getItem('tripLog.metAt')||(localStorage.getItem('tripLog.met')?1:0)}catch(e){return 0}}; // 예전에 넣은 날짜(시각 없음)도 올라가게 1
+function setMet(v,at=Date.now()){try{v?localStorage.setItem('tripLog.met',v):localStorage.removeItem('tripLog.met');localStorage.setItem('tripLog.metAt',String(at))}catch(e){}}
+/* 연결된 기기와 만난 날 맞추기: 더 나중에 바꾼 쪽이 이겨요 */
+async function syncMet(){if(!SB||!linkCode())return;
+  const rows=await sbq(SB.rpc('link_met'));const r=Array.isArray(rows)?rows[0]:rows;if(!r)return;
+  const sAt=+r.met_at||0,lAt=metAt();
+  if(lAt>sAt)await sbq(SB.rpc('set_link_met',{p_met:metDay(),p_at:lAt}));
+  else if(sAt>lAt){const before=metDay();setMet(r.met||'',sAt);renderDD();if(before!==metDay()){render();if(r.met)toast(`연결된 기기의 만난 날을 받았어요 · D+${dday(today())}`)}}}
+function pushMet(){if(SB&&linkCode())ensureAuth().then(syncMet).catch(()=>{})}
 const dnum=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?Date.UTC(+m[1],+m[2]-1,+m[3])/864e5:NaN};
 const dday=(s,met=metDay())=>{const a=dnum(met),b=dnum(s);return isFinite(a)&&isFinite(b)?b-a+1:null};
 const ymd=n=>new Date(n*864e5).toISOString().slice(0,10);
@@ -428,8 +437,8 @@ function openDD(){const f=$('#ddForm');f.met.value=metDay();ddList(f.met.value);
 $('#ddCard').onclick=openDD;
 $('#ddClose').onclick=()=>$('#dd').close();
 $('#ddForm').met.addEventListener('input',e=>ddList(e.target.value));
-$('#ddForm').addEventListener('submit',e=>{e.preventDefault();const v=e.target.met.value;if(!v)return;try{localStorage.setItem('tripLog.met',v)}catch(x){}$('#dd').close();renderDD();render();toast(`오늘은 만난 지 ${dday(today())}일째예요 ♥`)});
-$('#ddClear').onclick=()=>{try{localStorage.removeItem('tripLog.met')}catch(x){}$('#dd').close();renderDD();render()};
+$('#ddForm').addEventListener('submit',e=>{e.preventDefault();const v=e.target.met.value;if(!v)return;setMet(v);pushMet();$('#dd').close();renderDD();render();toast(`오늘은 만난 지 ${dday(today())}일째예요 ♥`)});
+$('#ddClear').onclick=()=>{setMet('');pushMet();$('#dd').close();renderDD();render()};
 const dTag=s=>{const n=metDay()&&s?dday(s):null;return n>0?`<span class="dtag">D+${n}</span>`:''};
 
 /* 내 기기 연결: 같은 연결 코드를 넣은 기기들(휴대폰 앱·웹)은 모든 데이트를 자동으로 맞춰요 */
@@ -443,7 +452,8 @@ async function linkSync(){if(!SB||!linkCode()||linkBusy||!navigator.onLine)retur
     for(const r of ids||[]){const tid=typeof r==='string'?r:r.sync_link;if(!tid||trips[tid])continue;
       const t={id:tid,title:'',start:'',end:'',friends:[],stops:[],photos:[],created:Date.now(),share:{code:null}};trips[tid]=t;base[tid]=emptyBase();
       await dbPut('trips',clean(t));added++;await sync(tid)}
-    if(added){if(!trips[selId])selId=list()[0]?.id||null;render();toast(`연결된 기기에서 데이트 ${added}개를 받았어요`)}}
+    if(added){if(!trips[selId])selId=list()[0]?.id||null;render();toast(`연결된 기기에서 데이트 ${added}개를 받았어요`)}
+    await syncMet().catch(()=>{})}
   catch(e){}finally{linkBusy=false}}
 const lq={};function linkSoon(ms=1500){clearTimeout(lq.h);lq.h=setTimeout(linkSync,ms)}
 setInterval(()=>{if(document.visibilityState==='visible')linkSync()},60000);
