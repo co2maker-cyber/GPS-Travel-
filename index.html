@@ -61,6 +61,11 @@ button.chip.on{border-color:var(--co);color:var(--co)}
 .trip strong{font-size:16px}.trip span{font-size:13px;color:var(--mute)}
 .empty{color:var(--mute);font-size:14px;padding:8px 2px}
 .lkcode{font:800 30px/1.2 "Gothic A1",sans-serif;letter-spacing:.18em;text-align:center;background:var(--panel);border-radius:14px;padding:14px 8px;user-select:all}
+.ddc{width:100%;display:grid;gap:2px;text-align:start;border:0;border-radius:18px;padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,var(--co),#ff7aa2);color:#fff;font:inherit}
+.ddc .d1{font-size:13px;opacity:.9}.ddc .d2{font:800 30px/1.15 "Gothic A1",sans-serif;letter-spacing:-.01em}.ddc .d3{font-size:13px;opacity:.9}
+.ddc.off{background:var(--panel);color:var(--ink)}.ddc.off .d2{font-size:18px;color:var(--co)}
+.dtag{display:inline-block;font-size:12px;font-weight:700;color:var(--co);background:var(--panel);border-radius:999px;padding:1px 8px;margin-inline-start:6px;vertical-align:1px}
+.ann{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}.ann li{display:flex;justify-content:space-between;gap:10px;background:var(--panel);border-radius:10px;padding:8px 12px}.ann b{color:var(--co)}
 .welcome{background:var(--panel);border-radius:20px;padding:24px 20px;display:grid;gap:12px}.welcome h2{margin:0}.welcome p{margin:0}
 .note{background:var(--panel);border-radius:14px;padding:12px 16px;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .ttl{width:100%;border:0;background:none;font:800 clamp(28px,4vw,42px)/1.1 "Gothic A1",sans-serif;letter-spacing:-.02em;padding:4px 0;border-bottom:2px dashed transparent}
@@ -174,6 +179,7 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
 <div class="inst" id="inst" hidden><p id="instMsg"></p><span class="btns"><button class="btn" id="instGo">설치 방법</button><button class="btn ghost" id="instX">닫기</button></span></div>
 <div class="wrap">
   <aside>
+    <button class="ddc" id="ddCard" type="button"></button>
     <input class="field" id="q" type="search" placeholder="데이트·장소·메모 검색" aria-label="검색">
     <div class="lbl">함께한 사람</div>
     <div class="chips" id="fr"></div>
@@ -199,6 +205,11 @@ dialog::backdrop{background:rgba(8,12,30,.6)}
   </div>
 </dialog>
 <dialog id="ins" aria-label="앱으로 설치"><div class="pvb" id="insBody"></div></dialog>
+<dialog id="dd" aria-label="우리 만난 날"><form class="pvb" id="ddForm"><h3 style="margin:0">우리 만난 날</h3>
+  <p class="hint" style="margin:0">처음 만난 날(사귄 날)을 넣으면 오늘이 며칠째인지, 다가오는 기념일까지 며칠 남았는지 알려 드려요. 만난 날이 1일이에요.</p>
+  <input class="field" type="date" name="met" required aria-label="만난 날">
+  <ul class="ann" id="ddAnn"></ul>
+  <div class="btns" style="justify-content:space-between"><button type="button" class="btn ghost" id="ddClear">지우기</button><span class="btns"><button type="button" class="btn ghost" id="ddClose">닫기</button><button class="btn">저장</button></span></div></form></dialog>
 <dialog id="lk" aria-label="다른 기기와 연결"><div class="pvb" id="lkBody"></div></dialog>
 <dialog id="jn" aria-label="초대 코드로 참여"><form class="pvb" id="jnForm"><h3 style="margin:0">초대 코드로 참여</h3>
   <p class="hint" style="margin:0">연인에게 받은 6자리 코드와 내 이름을 넣어 주세요.</p>
@@ -396,6 +407,31 @@ async function joinTrip(code,name){await ensureAuth();
   await dbPut('trips',clean(t));await sync(tid);select(tid);return t}
 async function leaveTrip(t){try{await ensureAuth();await sbq(SB.rpc('drop_trip',{p_trip:t.id}))}catch(e){}
   delete t.share;delete t.members;delete base[t.id];dbDel('base',t.id).catch(()=>{});await save(t)}
+/* 만난 지 D+일 (만난 날 = 1일) */
+const metDay=()=>{try{return localStorage.getItem('tripLog.met')||''}catch(e){return ''}};
+const dnum=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?Date.UTC(+m[1],+m[2]-1,+m[3])/864e5:NaN};
+const dday=(s,met=metDay())=>{const a=dnum(met),b=dnum(s);return isFinite(a)&&isFinite(b)?b-a+1:null};
+const ymd=n=>new Date(n*864e5).toISOString().slice(0,10);
+const fmtAnn=d=>(d.slice(0,4)!==today().slice(0,4)?d.slice(0,4)+'년 ':'')+fmtDay(d);
+function anniversaries(met,from=today(),count=4){const a=dnum(met),f=dnum(from);if(!isFinite(a))return [];const out=[];
+  for(let k=100;k<=10000;k+=100){const d=a+k-1;if(d>=f)out.push({name:`${k}일`,day:d})}           // 100일, 200일 … (만난 날 = 1일)
+  const [y,mo,dd]=met.split('-').map(Number);
+  for(let n=1;n<=60;n++){const d=Date.UTC(y+n,mo-1,dd)/864e5;if(d>=f)out.push({name:`${n}주년`,day:d})}
+  return out.sort((x,y)=>x.day-y.day||(x.name.includes('주년')?-1:1)).slice(0,count).map(x=>({...x,left:x.day-f,date:ymd(x.day)}))}
+function renderDD(){const c=$('#ddCard');if(!c)return;const met=metDay(),n=met?dday(today()):null;
+  if(!met){c.className='ddc off';c.innerHTML='<span class="d1">♥ 우리 만난 날을 넣어 보세요</span><span class="d2">만난 지 D+일 세기</span>';return}
+  const nx=anniversaries(met)[0];c.className='ddc';
+  c.innerHTML=`<span class="d1">♥ 우리 만난 지</span><span class="d2">${n>0?`D+${n}`:n===0?'D-DAY':`D${n-1}`}</span>${nx?`<span class="d3">${esc(nx.name)}${nx.left?`까지 ${nx.left}일 · ${esc(fmtAnn(nx.date))}`:' 바로 오늘이에요! 🎉'}</span>`:''}`;
+  c.setAttribute('aria-label',`우리 만난 지 ${n}일째. 만난 날 바꾸기`)}
+function ddList(met){$('#ddAnn').innerHTML=met&&isFinite(dnum(met))?`<li><span>오늘</span><b>D+${dday(today(),met)}</b></li>`+anniversaries(met).map(x=>`<li><span>${esc(x.name)} · ${esc(fmtAnn(x.date))}</span><b>${x.left?`${x.left}일 남음`:'오늘! 🎉'}</b></li>`).join(''):''}
+function openDD(){const f=$('#ddForm');f.met.value=metDay();ddList(f.met.value);$('#dd').showModal()}
+$('#ddCard').onclick=openDD;
+$('#ddClose').onclick=()=>$('#dd').close();
+$('#ddForm').met.addEventListener('input',e=>ddList(e.target.value));
+$('#ddForm').addEventListener('submit',e=>{e.preventDefault();const v=e.target.met.value;if(!v)return;try{localStorage.setItem('tripLog.met',v)}catch(x){}$('#dd').close();renderDD();render();toast(`오늘은 만난 지 ${dday(today())}일째예요 ♥`)});
+$('#ddClear').onclick=()=>{try{localStorage.removeItem('tripLog.met')}catch(x){}$('#dd').close();renderDD();render()};
+const dTag=s=>{const n=metDay()&&s?dday(s):null;return n>0?`<span class="dtag">D+${n}</span>`:''};
+
 /* 내 기기 연결: 같은 연결 코드를 넣은 기기들(휴대폰 앱·웹)은 모든 데이트를 자동으로 맞춰요 */
 const linkCode=()=>{try{return localStorage.getItem('tripLog.link')||''}catch(e){return ''}};
 const setLink=v=>{try{v?localStorage.setItem('tripLog.link',v):localStorage.removeItem('tripLog.link')}catch(e){}};
@@ -449,7 +485,7 @@ function renderSide(){
   $('#fr').innerHTML=fr.length?fr.map(([f,n])=>`<button class="chip${filterF===f?' on':''}" data-f="${esc(f)}">${esc(f)} <b>${n}</b></button>`).join(''):'<div class="empty">데이트에 함께한 사람을 추가하면 여기 모여요.</div>';
   const kw=$('#q').value.trim().toLowerCase();
   const items=list().filter(t=>(!filterF||(t.friends||[]).includes(filterF))&&(!kw||[t.title,...(t.friends||[]),...(t.stops||[]).map(s=>s.name)].join(' ').toLowerCase().includes(kw)));
-  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 데이트')}${t.share?' <em class="tag">함께</em>':''}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
+  $('#list').innerHTML=items.length?items.map(t=>`<li><button class="trip${t.id===selId?' sel':''}" data-id="${esc(t.id)}"><strong>${esc(t.title||'이름 없는 데이트')}${t.share?' <em class="tag">함께</em>':''}</strong><span>${esc(fmtDay(t.start))}${t.end&&t.end!==t.start?' – '+esc(fmtDay(t.end)):''}${dTag(t.start)}</span><span>${(t.friends||[]).length?esc(t.friends.join(', '))+' · ':''}장소 ${(t.stops||[]).length} · 사진 ${(t.photos||[]).length}</span></button></li>`).join('')
    :`<li class="empty">${Object.keys(trips).length?'조건에 맞는 데이트가 없어요.':ready?'아직 기록한 데이트가 없어요.':'불러오는 중…'}</li>`;
   let b='';try{b=localStorage.getItem('tripLog.backup')||''}catch(e){}
   $('#lastBk').textContent=b?'마지막 백업: '+fmtDay(b)+' '+fmtTime(b):'아직 백업한 적이 없어요.';
@@ -475,7 +511,7 @@ function renderBody(){
   if(mapBox.parentNode)mapBox.remove();
   m.innerHTML=`${ro?`<div class="note"><span>예시 데이트예요. 저장되지 않으니 마음껏 둘러보세요.</span><button class="btn" data-act="new">내 첫 데이트 만들기</button></div>`:''}
   <input class="ttl" id="tTitle" value="${esc(t.title)}" placeholder="데이트 이름 (예: 성수동 카페 투어)" aria-label="데이트 이름"${dis}>
-  <div class="meta"><label>날짜 <input type="date" id="tStart" value="${esc(t.start)}"${dis}></label><label>~ <input type="date" id="tEnd" value="${esc(t.end)}"${dis}></label>
+  <div class="meta"><label>날짜 <input type="date" id="tStart" value="${esc(t.start)}"${dis}></label><label>~ <input type="date" id="tEnd" value="${esc(t.end)}"${dis}></label>${dTag(t.start)}
    <span class="btns" style="margin-inline-start:auto"><button class="btn" id="shareBtn">공유</button>${ro?'':'<button class="btn ghost" id="delTrip">데이트 삭제</button>'}</span></div>
   ${t.share?`<div class="syncbar"><span class="live">함께 기록 중</span><span>초대 코드 <b>${esc(t.share.code||'…')}</b></span><span>${Object.keys(t.members||{}).length}명 참여</span><span id="syncNote">${esc(syncText(t))}</span><button class="ic" id="syncNow">지금 맞추기</button></div>`:''}
   <div class="friends" aria-label="함께한 사람">${(t.friends||[]).map((f,i)=>`<span class="chip">${esc(f)}${ro?'':`<button class="x" data-rmf="${i}" aria-label="${esc(f)} 빼기">×</button>`}</span>`).join('')}
@@ -682,7 +718,7 @@ function geojson(t){const st=(t.stops||[]).filter(hasXY),F=[],tk=(t.track||[]).f
   (t.photos||[]).forEach(p=>{if(hasXY(p))F.push({type:'Feature',properties:{name:'사진'+(p.cap?': '+p.cap:''),description:p.time?fmtDay(p.time)+' '+fmtTime(p.time):''},geometry:{type:'Point',coordinates:[p.lng,p.lat]}})});
   return {type:'FeatureCollection',features:F}}
 function summary(t){const st=t.stops||[],geo=st.filter(hasXY);let d=0;for(let i=1;i<geo.length;i++)d+=km(geo[i-1],geo[i]);
-  const L=[`[${t.title||'이름 없는 데이트'}] ${fmtDay(t.start)}${t.end&&t.end!==t.start?' – '+fmtDay(t.end):''}`];
+  const dn=metDay()&&t.start?dday(t.start):null;const L=[`[${t.title||'이름 없는 데이트'}] ${fmtDay(t.start)}${t.end&&t.end!==t.start?' – '+fmtDay(t.end):''}${dn>0?` (만난 지 ${dn}일)`:''}`];
   if((t.friends||[]).length)L.push('함께한 사람: '+t.friends.join(', '));
   L.push('');let day='';
   st.forEach((s,i)=>{const dd=fmtDay(s.time);if(dd&&dd!==day){day=dd;L.push('· '+dd)}const ph=(t.photos||[]).filter(p=>p.stop===s.id).length;
@@ -807,7 +843,7 @@ render();
   ready=true;$('#newTrip').disabled=false;if(!trips[selId])selId=list()[0]?.id||null;render();
   for(const t of Object.values(trips))if(t.share)sync(t.id);
   try{const rt=localStorage.getItem(REC_KEY);if(rt&&trips[rt])startRec(trips[rt],true);else if(rt)localStorage.removeItem(REC_KEY)}catch(e){}
-  checkJoinHash();linkBtnText();linkSync();
+  checkJoinHash();linkBtnText();linkSync();renderDD();setInterval(renderDD,60000);
 })();
 /* 홈 화면 앱 설치 안내 */
 const UA=navigator.userAgent;
